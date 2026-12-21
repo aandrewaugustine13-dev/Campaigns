@@ -62,52 +62,52 @@
     },
     {
       "id": "mid",
-      "text": "The clerk holds out a letter with your name on the line.",
+      "text": "The shed doors are closing. The last boat is already casting off, and the clerk is calling names from inside.",
       "choices": [
         {
-          "text": "Sell the letter",
+          "text": "Duck in before the doors shut",
           "next": "c1",
-          "cowboy": "Coin on the wood. The paper leaves our hands.",
-          "commitment": { "key": "letter", "lean": "broken", "echo": "You sold the letter." }
+          "cowboy": "Doors nearly catch the coat. We're in the room with the names.",
+          "commitment": { "key": "letter", "lean": "broken", "echo": "You caught the last boat.", "timing": "made-it" }
         },
         {
-          "text": "Hide the letter",
+          "text": "Stay on the dock",
           "next": "d1",
-          "cowboy": "Coat's heavier. The clerk looks past us.",
-          "commitment": { "key": "letter", "lean": "indifferent", "echo": "You hid the letter in your coat." }
+          "cowboy": "Rope's off the post. We hear the names through the wood.",
+          "commitment": { "key": "letter", "lean": "indifferent", "echo": "You heard the doors shut.", "timing": "missed-it" }
         }
       ]
     },
     {
       "id": "c1",
-      "text": "The clerk's drawer shuts on the letter. The coin is warm.",
+      "text": "You are inside the shed as the doors meet. The clerk calls the names in the room with you, and the boat horn sounds from the boards under your feet.",
       "choices": [
-        { "text": "Keep walking", "next": "c2", "cowboy": "Drawer's shut. We don't get that paper back." },
-        { "text": "Take the side street", "next": "c2", "cowboy": "Side street. The coin knocks in a pocket." }
+        { "text": "Keep walking", "next": "c2", "cowboy": "Names in the room. We stay on the boards." },
+        { "text": "Take the side street", "next": "c2", "cowboy": "Side of the shed. The horn is under us." }
       ]
     },
     {
       "id": "c2",
-      "text": "The drawer stays shut behind you.",
+      "text": "The boat is moving and you are on it. The dock slides away through the gap in the doors.",
       "choices": [
-        { "text": "Enter the square", "next": "climax", "cowboy": "Square opens up. Nothing in our hands but the coin." },
-        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round. The drawer's still shut." }
+        { "text": "Enter the square", "next": "climax", "cowboy": "Dock's behind the doors. We come off onto the square." },
+        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round, still on the boat. The square is ahead." }
       ]
     },
     {
       "id": "d1",
-      "text": "The letter sits in your coat. The clerk turns to the next person.",
+      "text": "You are outside on the dock. The doors shut. You can hear the clerk call the names through the wood, and the boat horn answers from the water.",
       "choices": [
-        { "text": "Keep walking", "next": "d2", "cowboy": "Paper against the ribs. We don't open it." },
-        { "text": "Take the side street", "next": "d2", "cowboy": "Side street. The coat stays buttoned." }
+        { "text": "Keep walking", "next": "d2", "cowboy": "Doors are shut. We hear the names from out here." },
+        { "text": "Take the side street", "next": "d2", "cowboy": "Side street. The horn is still on the water." }
       ]
     },
     {
       "id": "d2",
-      "text": "The coat is heavy. The letter is still there.",
+      "text": "The boat is gone down the river. You are still on the dock, and you hear the horn once more before it fades.",
       "choices": [
-        { "text": "Enter the square", "next": "climax", "cowboy": "Square's busy. The letter stays where we put it." },
-        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round. We still haven't read it." }
+        { "text": "Enter the square", "next": "climax", "cowboy": "Horn fades. We come off the dock toward the square." },
+        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round the dock. We still hear the water." }
       ]
     },
     {

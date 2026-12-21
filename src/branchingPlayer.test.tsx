@@ -436,6 +436,49 @@ describe("branching story — commitment graph", () => {
     expect(tallyCommitmentLean([])).toBe("indifferent");
     expect(tallyCommitmentLean(["broken", "triumphant"])).toBe("triumphant");
   });
+
+  it("a story whose only timed key has both timings passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    const letter = commitmentStory.passages.find((p) => p.id === "mid")!.choices!.map((c) => c.commitment?.timing);
+    expect(letter).toContain("made-it");
+    expect(letter).toContain("missed-it");
+  });
+
+  it("a timed key missing missed-it fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const mid = story.passages.find((p) => p.id === "mid")!;
+    mid.choices!.find((c) => c.commitment?.timing === "missed-it")!.commitment!.timing = "made-it";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "timing" && /missed-it/.test(f.message))).toBe(true);
+  });
+
+  it("two different keys both using timing fail validation", () => {
+    const story = cloneStory(commitmentStory);
+    const start = story.passages.find((p) => p.id === "start")!;
+    start.choices![0].commitment!.timing = "made-it";
+    start.choices![1].commitment!.timing = "missed-it";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "timing" && /found 2/.test(f.message))).toBe(true);
+  });
+
+  it("a non-fuse commitment that sets timing fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const start = story.passages.find((p) => p.id === "start")!;
+    start.choices![0].commitment!.timing = "made-it";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "timing" && /must not set timing/.test(f.message))).toBe(true);
+  });
+
+  it("1812 still validates", () => {
+    const story = REAL_STORIES["1812"];
+    const v = validateStory(story);
+    expect(v.findings.some((f) => f.code === "timing")).toBe(false);
+    expect(canPlayStory(story, v)).toBe(true);
+  });
 });
 
 describe("branching player — commitment tally, echoes, and choice labels", () => {
@@ -456,6 +499,18 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     for (const label of labels) expect(label.toLowerCase()).not.toMatch(/broken|indifferent|triumphant/);
   });
 
+  it("choice button labels never contain made-it or missed-it", () => {
+    const story = cloneStory(commitmentStory);
+    story.start = "mid";
+    const { container } = render(<BranchingPlayer story={story} />);
+    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label.toLowerCase()).not.toMatch(/made-it|missed-it/);
+    for (const p of commitmentStory.passages) {
+      for (const c of p.choices ?? []) expect(c.text.toLowerCase()).not.toMatch(/made-it|missed-it/);
+    }
+  });
+
   it("an unanswered question still renders its story choices", () => {
     const { container, getAllByRole } = render(<BranchingPlayer story={commitmentStory} />);
     expect(container.textContent).toContain("Who holds the lamp at the gate?");
@@ -469,7 +524,7 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Walk the lane");
     clickChoice(utils, "Go on toward the square");
-    clickChoice(utils, "Sell the letter");
+    clickChoice(utils, "Duck in before the doors shut");
     clickChoice(utils, "Keep walking");
     clickChoice(utils, "Enter the square");
     clickChoice(utils, "Keep the lamp lit");
@@ -479,7 +534,7 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const text = utils.container.textContent ?? "";
     const carry = text.indexOf("What you carry");
     const first = text.indexOf("You left Mara at the gate.");
-    const second = text.indexOf("You sold the letter.");
+    const second = text.indexOf("You caught the last boat.");
     const third = text.indexOf("You kept the lamp lit.");
     const prose = text.indexOf("You cross the square with the lamp still yours.");
     expect(carry).toBeGreaterThanOrEqual(0);

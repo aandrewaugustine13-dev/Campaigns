@@ -11,13 +11,20 @@
 
 export type EndingLean = "broken" | "indifferent" | "triumphant";
 
+/** Did this option catch the deadline already underway, or miss it.
+ * Only the fuse — exactly one commitment key — sets this. */
+export type CommitmentTiming = "made-it" | "missed-it";
+
 /** A load-bearing dilemma. Sibling options at the same moment share `key`
  * and must lean different ways. `echo` is one second-person sentence the
- * player shows verbatim — what this choice cost or kept, with no moral. */
+ * player shows verbatim — what this choice cost or kept, with no moral.
+ * `timing` is set on every option of the single fuse key, and omitted on
+ * the other commitments. */
 export interface ChoiceCommitment {
   key: string;
   lean: EndingLean;
   echo: string;
+  timing?: CommitmentTiming;
 }
 
 export interface BranchingChoice {
@@ -280,7 +287,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "resolve-ending" | "companion" | "ending-coverage";
+      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing";
   message: string;
 }
 
@@ -383,6 +390,8 @@ export function validateStory(data: unknown): StoryValidation {
     checkCommitmentMoment(p, byId, err);
   }
 
+  checkFuse(s, err);
+
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
   // Ending CATEGORY: every ending is a survival-at-a-cost in one of the three
@@ -476,6 +485,68 @@ function checkCommitmentMoment(
       for (const node of near[j]) {
         if (node !== opens[j] && mid[i].has(node)) err("diverge", `${p.id}: branches share "${node}" before hop 3`);
       }
+    }
+  }
+}
+
+function isCommitmentTiming(v: unknown): v is CommitmentTiming {
+  return v === "made-it" || v === "missed-it";
+}
+
+// Stories with no commitment fields are legacy cartridges (1812, suffrage,
+// reconstruction). They skip the fuse. A story that already has commitments
+// needs exactly one timed key, with both timings on different next ids.
+function checkFuse(
+  story: BranchingStory,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const byKey = new Map<string, { timing: ChoiceCommitment["timing"]; next: string }[]>();
+  for (const p of story.passages) {
+    for (const c of p?.choices ?? []) {
+      if (c?.commitment == null) continue;
+      const key = typeof c.commitment.key === "string" ? c.commitment.key.trim() : "";
+      const list = byKey.get(key) ?? [];
+      list.push({ timing: c.commitment.timing, next: c.next });
+      byKey.set(key, list);
+    }
+  }
+  if (byKey.size === 0) return;
+
+  const carries = (list: { timing: ChoiceCommitment["timing"] }[]) => list.some((o) => o.timing != null);
+  const complete = (list: { timing: ChoiceCommitment["timing"] }[]) =>
+    list.every((o) => isCommitmentTiming(o.timing)) && list.some((o) => o.timing === "made-it") && list.some((o) => o.timing === "missed-it");
+
+  const entries = [...byKey.entries()];
+  const carriers = entries.filter(([, list]) => carries(list));
+  const fuses = entries.filter(([, list]) => complete(list));
+
+  if (carriers.length !== 1) {
+    err("timing", `expected exactly one commitment key to carry timing, found ${carriers.length}`);
+  }
+
+  if (fuses.length === 1) {
+    const [fuseKey, list] = fuses[0];
+    const madeNext = new Set(list.filter((o) => o.timing === "made-it").map((o) => o.next));
+    const missedNext = new Set(list.filter((o) => o.timing === "missed-it").map((o) => o.next));
+    for (const next of madeNext) {
+      if (missedNext.has(next)) err("timing", `${fuseKey}: "made-it" and "missed-it" must use different next ids`);
+    }
+    for (const [key, opts] of entries) {
+      if (key === fuseKey) continue;
+      if (opts.some((o) => o.timing != null)) err("timing", `${key}: a non-fuse commitment must not set timing`);
+    }
+    if (carriers.length === 1) return;
+  }
+
+  for (const [key, list] of carriers) {
+    if (list.some((o) => o.timing != null && !isCommitmentTiming(o.timing))) {
+      err("timing", `${key}: timing must be "made-it" or "missed-it"`);
+    }
+    if (list.some((o) => o.timing == null)) {
+      err("timing", `${key}: every option on the timed key must set timing`);
+    }
+    if (!list.some((o) => o.timing === "made-it") || !list.some((o) => o.timing === "missed-it")) {
+      err("timing", `${key}: the timed key must include both "made-it" and "missed-it"`);
     }
   }
 }

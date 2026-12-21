@@ -52,8 +52,8 @@ function validStory(): BranchingStory {
     title: "T", protagonist: "Ned", companion: { name: "Mara", role: "sister" }, start: "p1",
     passages: [
       { id: "p1", text: "Mara waits at the gate with the lamp.", choices: [
-        { text: "Leave Mara", next: "a1", cowboy: COW, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
-        { text: "Keep Mara", next: "b1", cowboy: COW, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
+        { text: "Leave Mara", next: "a1", cowboy: COW, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate.", timing: "missed-it" } },
+        { text: "Keep Mara", next: "b1", cowboy: COW, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you.", timing: "made-it" } },
       ] },
       { id: "a1", text: "The lane is empty. Mara is not in it.", choices: fork("a2") },
       { id: "a2", text: "A shuttered window. No lamp in it.", choices: fork("resolve") },
