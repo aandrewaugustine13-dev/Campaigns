@@ -15,16 +15,22 @@ export type EndingLean = "broken" | "indifferent" | "triumphant";
  * Only the fuse — exactly one commitment key — sets this. */
 export type CommitmentTiming = "made-it" | "missed-it";
 
+/** Did this option take Tex's warning or ignore it.
+ * Only the climax commitment — not the fuse — sets this. */
+export type CommitmentHeed = "took" | "ignored";
+
 /** A load-bearing dilemma. Sibling options at the same moment share `key`
  * and must lean different ways. `echo` is one second-person sentence the
  * player shows verbatim — what this choice cost or kept, with no moral.
  * `timing` is set on every option of the single fuse key, and omitted on
- * the other commitments. */
+ * the other commitments. `heed` is set on every option of the climax key,
+ * and omitted on the early commitment and the fuse. */
 export interface ChoiceCommitment {
   key: string;
   lean: EndingLean;
   echo: string;
   timing?: CommitmentTiming;
+  heed?: CommitmentHeed;
 }
 
 export interface BranchingChoice {
@@ -82,6 +88,11 @@ export interface BranchingPassage {
    * is "high" and the protagonist meets a real famous figure). Exactly one per
    * encounter; non-encounter passages carry none. */
   question?: BranchingQuestion;
+  /** Tex's one warning, on the passage immediately before the climax
+   * commitment. Shown before the choices, not after. At most one passage
+   * sets it. Same voice as his choice lines: 2 sentences, no new facts,
+   * no praise, no condemnation, "we/us" for the road. */
+  texWarning?: string;
   /** THE COWBOY's closing word — ENDING passages only. Lands on how this
    * specific ending went (fits the endingState), then turns toward the next
    * portal opening: somewhere new, destination always a mystery — never a
@@ -287,7 +298,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing";
+      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed";
   message: string;
 }
 
@@ -391,6 +402,7 @@ export function validateStory(data: unknown): StoryValidation {
   }
 
   checkFuse(s, err);
+  checkHeed(s, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
@@ -547,6 +559,77 @@ function checkFuse(
     }
     if (!list.some((o) => o.timing === "made-it") || !list.some((o) => o.timing === "missed-it")) {
       err("timing", `${key}: the timed key must include both "made-it" and "missed-it"`);
+    }
+  }
+}
+
+function isCommitmentHeed(v: unknown): v is CommitmentHeed {
+  return v === "took" || v === "ignored";
+}
+
+// Same exemption as the fuse: no commitment fields means a legacy cartridge.
+// A story that already has commitments needs one texWarning and one heed key,
+// and that key must not be the fuse.
+function checkHeed(
+  story: BranchingStory,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const byKey = new Map<string, { heed: ChoiceCommitment["heed"]; timing: ChoiceCommitment["timing"]; next: string }[]>();
+  for (const p of story.passages) {
+    for (const c of p?.choices ?? []) {
+      if (c?.commitment == null) continue;
+      const key = typeof c.commitment.key === "string" ? c.commitment.key.trim() : "";
+      const list = byKey.get(key) ?? [];
+      list.push({ heed: c.commitment.heed, timing: c.commitment.timing, next: c.next });
+      byKey.set(key, list);
+    }
+  }
+  if (byKey.size === 0) return;
+
+  const warnings = story.passages.filter((p) => typeof p?.texWarning === "string" && p.texWarning.trim());
+  if (warnings.length !== 1) {
+    err("heed", `expected exactly one texWarning, found ${warnings.length}`);
+  }
+
+  const entries = [...byKey.entries()];
+  const timingKeys = new Set(entries.filter(([, list]) => list.some((o) => o.timing != null)).map(([key]) => key));
+  const carries = (list: { heed: ChoiceCommitment["heed"] }[]) => list.some((o) => o.heed != null);
+  const complete = (list: { heed: ChoiceCommitment["heed"] }[]) =>
+    list.every((o) => isCommitmentHeed(o.heed)) && list.some((o) => o.heed === "took") && list.some((o) => o.heed === "ignored");
+
+  const carriers = entries.filter(([, list]) => carries(list));
+  const heeds = entries.filter(([, list]) => complete(list));
+
+  if (carriers.length !== 1) {
+    err("heed", `expected exactly one commitment key to carry heed, found ${carriers.length}`);
+  }
+  for (const [key] of carriers) {
+    if (timingKeys.has(key)) err("heed", `${key}: the heed key must not be the key that uses timing`);
+  }
+
+  if (heeds.length === 1 && !timingKeys.has(heeds[0][0])) {
+    const [heedKey, list] = heeds[0];
+    const tookNext = new Set(list.filter((o) => o.heed === "took").map((o) => o.next));
+    const ignoredNext = new Set(list.filter((o) => o.heed === "ignored").map((o) => o.next));
+    for (const next of tookNext) {
+      if (ignoredNext.has(next)) err("heed", `${heedKey}: "took" and "ignored" must use different next ids`);
+    }
+    for (const [key, opts] of entries) {
+      if (key === heedKey) continue;
+      if (opts.some((o) => o.heed != null)) err("heed", `${key}: a non-climax commitment must not set heed`);
+    }
+    if (carriers.length === 1) return;
+  }
+
+  for (const [key, list] of carriers) {
+    if (list.some((o) => o.heed != null && !isCommitmentHeed(o.heed))) {
+      err("heed", `${key}: heed must be "took" or "ignored"`);
+    }
+    if (list.some((o) => o.heed == null)) {
+      err("heed", `${key}: every option on the heed key must set heed`);
+    }
+    if (!list.some((o) => o.heed === "took") || !list.some((o) => o.heed === "ignored")) {
+      err("heed", `${key}: the heed key must include both "took" and "ignored"`);
     }
   }
 }

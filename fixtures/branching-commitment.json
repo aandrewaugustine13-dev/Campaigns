@@ -112,31 +112,32 @@
     },
     {
       "id": "climax",
-      "text": "The square fills. Someone asks for the lamp.",
+      "text": "The square fills. Someone in the middle calls for the lamp.",
+      "texWarning": "Don't stand in the middle when they call for the lamp. We can see the step from the edge.",
       "choices": [
         {
-          "text": "Keep the lamp lit",
+          "text": "Stand at the edge",
           "next": "e1",
-          "cowboy": "Flame stays up. Folks can see the step.",
-          "commitment": { "key": "lamp", "lean": "triumphant", "echo": "You kept the lamp lit." }
+          "cowboy": "Edge it is. We can still see the middle from here.",
+          "commitment": { "key": "lamp", "lean": "triumphant", "echo": "You stayed off the middle.", "heed": "took" }
         },
         {
-          "text": "Put the lamp out",
+          "text": "Step into the middle",
           "next": "f1",
-          "cowboy": "Wick pinches dark. We feel for the step.",
-          "commitment": { "key": "lamp", "lean": "broken", "echo": "You put the lamp out." }
+          "cowboy": "Middle, then. We heard it and walked in anyway.",
+          "commitment": { "key": "lamp", "lean": "broken", "echo": "You were in the middle.", "heed": "ignored" }
         },
         {
-          "text": "Set the lamp on the step",
+          "text": "Set the lamp down",
           "next": "g1",
-          "cowboy": "It sits there. Not ours to carry, not out either.",
-          "commitment": { "key": "lamp", "lean": "indifferent", "echo": "You set the lamp on the step." }
+          "cowboy": "Lamp's on the stone. We're off to the side of the call.",
+          "commitment": { "key": "lamp", "lean": "indifferent", "echo": "You left the lamp and stood aside.", "heed": "took" }
         }
       ]
     },
     {
       "id": "e1",
-      "text": "The lamp burns. People can see the step.",
+      "text": "You are at the edge of the square. The call for the lamp is in the middle, and you can see the step from here.",
       "choices": [
         { "text": "Step into the light", "next": "e2", "cowboy": "Light on the stones. We take the step." },
         { "text": "Wait in the light", "next": "e2", "cowboy": "We hold still. The flame doesn't." }
@@ -144,7 +145,7 @@
     },
     {
       "id": "e2",
-      "text": "You reach the middle of the square in the light.",
+      "text": "You stay on the edge. The middle fills, and the lamp is still in your hand.",
       "choices": [
         { "text": "Stand in the square", "next": "resolve", "cowboy": "Square's full. We came this way anyhow." },
         { "text": "Turn once, then stand", "next": "resolve", "cowboy": "One turn. Then we stop where the light is." }
@@ -152,7 +153,7 @@
     },
     {
       "id": "f1",
-      "text": "The lamp is dark. The step is hard to find.",
+      "text": "You are in the middle when they call for the lamp. The bodies close around the step.",
       "choices": [
         { "text": "Feel for the step", "next": "f2", "cowboy": "Boot finds the edge. No light to help us." },
         { "text": "Ask which way", "next": "f2", "cowboy": "Somebody points. We still can't see it." }
@@ -160,7 +161,7 @@
     },
     {
       "id": "f2",
-      "text": "You reach the middle of the square in the dark.",
+      "text": "You are still in the middle. The call moves past you, and the step is under your boots.",
       "choices": [
         { "text": "Stand in the dark", "next": "resolve", "cowboy": "Dark square. We stop anyway." },
         { "text": "Listen, then stand", "next": "resolve", "cowboy": "Voices on every side. We plant our feet." }

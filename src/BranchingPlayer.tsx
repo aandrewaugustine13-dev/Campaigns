@@ -1050,6 +1050,21 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
           </>
         ) : isResolve ? null : (
           <>
+            {current.texWarning?.trim() && (
+              <div data-slot="tex-warning" className="mb-3 flex items-start gap-3 border-l-2 border-[var(--player-border-accent)] bg-[var(--player-bg-card-muted)]/60 rounded-r-lg pl-3 pr-3 py-2">
+                <img
+                  src="/branching/cowboy-placeholder.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="w-12 h-12 sm:w-14 sm:h-14 flex-shrink-0 rounded-full object-cover border border-[var(--player-border-accent)]"
+                  style={{ objectPosition: '62% 28%' }}
+                />
+                <div>
+                  <div className="text-[10px] uppercase tracking-[2px] text-[var(--player-text-accent-2)]">{COWBOY_DISPLAY_NAME}</div>
+                  <p className="mt-1 text-sm italic leading-[1.6] text-[var(--player-text-prose)]">{current.texWarning.trim()}</p>
+                </div>
+              </div>
+            )}
             {/* Decision moment indicator (only for non-figure passages) */}
             {!hasFigureQuestion && (
               <div className="text-xs uppercase tracking-[2px] text-[var(--player-text-muted)] mb-1 flex items-center gap-1.5">

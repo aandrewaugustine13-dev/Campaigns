@@ -477,7 +477,47 @@ describe("branching story — commitment graph", () => {
     const story = REAL_STORIES["1812"];
     const v = validateStory(story);
     expect(v.findings.some((f) => f.code === "timing")).toBe(false);
+    expect(v.findings.some((f) => f.code === "heed")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
+  });
+
+  it("a story with one texWarning and both heed values passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    const warnings = commitmentStory.passages.filter((p) => p.texWarning?.trim());
+    expect(warnings.map((p) => p.id)).toEqual(["climax"]);
+    const heeds = commitmentStory.passages.find((p) => p.id === "climax")!.choices!.map((c) => c.commitment?.heed);
+    expect(heeds).toContain("took");
+    expect(heeds).toContain("ignored");
+  });
+
+  it("two warnings fail validation", () => {
+    const story = cloneStory(commitmentStory);
+    story.passages.find((p) => p.id === "mid")!.texWarning = "Don't stand in the door. We can hear it from the lane.";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "heed" && /texWarning/.test(f.message) && /found 2/.test(f.message))).toBe(true);
+  });
+
+  it("a heed key that is also the timing key fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    for (const c of climax.choices ?? []) delete c.commitment!.heed;
+    const mid = story.passages.find((p) => p.id === "mid")!;
+    mid.choices![0].commitment!.heed = "took";
+    mid.choices![1].commitment!.heed = "ignored";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "heed" && /timing/.test(f.message))).toBe(true);
+  });
+
+  it("a heed key missing ignored fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    climax.choices!.find((c) => c.commitment?.heed === "ignored")!.commitment!.heed = "took";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "heed" && /ignored/.test(f.message))).toBe(true);
   });
 });
 
@@ -511,6 +551,22 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     }
   });
 
+  it("choice button labels never contain took or ignored", () => {
+    const story = cloneStory(commitmentStory);
+    story.start = "climax";
+    const { container } = render(<BranchingPlayer story={story} />);
+    const warning = container.querySelector("[data-slot='tex-warning']");
+    const choice = container.querySelector("[data-slot='choice']");
+    expect(warning?.textContent).toContain("Don't stand in the middle when they call for the lamp.");
+    expect(warning && choice && (warning.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label.toLowerCase()).not.toMatch(/\btook\b|\bignored\b/);
+    for (const p of commitmentStory.passages) {
+      for (const c of p.choices ?? []) expect(c.text.toLowerCase()).not.toMatch(/\btook\b|\bignored\b/);
+    }
+  });
+
   it("an unanswered question still renders its story choices", () => {
     const { container, getAllByRole } = render(<BranchingPlayer story={commitmentStory} />);
     expect(container.textContent).toContain("Who holds the lamp at the gate?");
@@ -527,7 +583,7 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Duck in before the doors shut");
     clickChoice(utils, "Keep walking");
     clickChoice(utils, "Enter the square");
-    clickChoice(utils, "Keep the lamp lit");
+    clickChoice(utils, "Stand at the edge");
     clickChoice(utils, "Step into the light");
     clickChoice(utils, "Stand in the square");
 
@@ -535,7 +591,7 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const carry = text.indexOf("What you carry");
     const first = text.indexOf("You left Mara at the gate.");
     const second = text.indexOf("You caught the last boat.");
-    const third = text.indexOf("You kept the lamp lit.");
+    const third = text.indexOf("You stayed off the middle.");
     const prose = text.indexOf("You cross the square with the lamp still yours.");
     expect(carry).toBeGreaterThanOrEqual(0);
     expect(first).toBeGreaterThan(carry);
