@@ -391,7 +391,7 @@ export function validateStory(data: unknown): StoryValidation {
   // is how "the protagonist survives to the aftermath" becomes machine-checkable).
   const VALID_STATES = new Set(ENDING_LEANS);
   for (const p of s.passages) {
-    if (p?.id && isEnding(p) && !VALID_STATES.has(p.endingState as string))
+    if (p?.id && isEnding(p) && !(p.endingState && VALID_STATES.has(p.endingState)))
       err("ending-state", `${p.id}: ending has no valid endingState (must be "broken", "indifferent", or "triumphant" — death is never an ending)`);
   }
 
