@@ -30,9 +30,9 @@ const SAFETY_SETTINGS = [
   { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
 ];
 
-// The EXACT craft prompt from the proof — reading level, person+history, real
-// branching, exactly two earned endings, no game machinery. DO NOT redesign.
-// Exported so the (throwaway) proof CLI shares this single source.
+// Craft prompt: reading level, person+history, real branching, no game
+// machinery. Load-bearing choices stay apart for two passages; they must not
+// meet again on the next scene. Exported so the proof CLI shares this source.
 export const SYSTEM_PROMPT = `You are a gifted author writing an interactive, branching historical story — a choose-your-own-path adventure — to read on a tablet. The story's CONTENT MATURITY and PROSE REGISTER are specified per-story in the instructions below; obey them exactly. You output ONLY a single JSON object. No prose outside the JSON, no markdown, no code fences.
 
 YOUR ONE JOB: write a STORY a kid cannot put down. Not a textbook. Not a summary. Not a list of facts or "beats." A real story with a real person, real feelings, and real stakes, told so simply and so vividly that a struggling reader keeps tapping "next" because they have to know what happens. The history is delivered THROUGH the story — never as a lecture.
@@ -57,16 +57,23 @@ THE PERSON AND THE HISTORY:
 
 BRANCHING — STANCE, not route:
 - This is a tree of passages. Each passage is one real, noun-dense moment — 3 to 6 flowing sentences, a scene, not a headline.
-- The historical ROUTE is largely FIXED: the event happened in an order, and you honor that order — the spine of the story is mostly linear, one real phase after the next. What BRANCHES is the character's STANCE (what they do, refuse, risk, or feel at a hard moment) and the COST it carries — NOT the history itself. Never write counterfactuals; the war/fire/march still happens either way.
-- A FEW LOAD-BEARING choices (about three) fall at the hardest moments. Each offers stances that lean toward different terminal states (broken / indifferent / triumphant). These choices MAY CONVERGE back to the same next scene — that is NOT a fake choice, because what diverges is who the character is becoming. The prose right after a load-bearing choice must honor the lean just taken and carry it forward.
-- The FINAL load-bearing choice, at the climax, forks to the THREE different endings. Smaller "texture" choices elsewhere are allowed but must converge back to the spine. Never write a choice that changes NEITHER the scene NOR the character's stance.
+- The historical ROUTE stays fixed. No counterfactuals. The war, the fire, the march, or the verdict still happens either way. What changes is who is with the protagonist, what they are allowed to do, and what they now know — the character's STANCE and its COST, not the history.
+- Exactly THREE load-bearing commitment moments, spaced early, middle, and climax. Not all at the end.
+- Each commitment option sets "commitment": { "key", "lean", "echo" } and points at its OWN next passage. Sibling options at that moment share one key and must NOT share next. "lean" is "broken", "indifferent", or "triumphant", and the siblings all lean differently. "key" is the dilemma id.
+- "echo" is one second-person sentence naming what this choice cost or kept. No moral. No praise. The player shows these echoes verbatim. Only the three load-bearing choices carry a commitment. Texture choices do not.
+- Those branches stay distinct for at least two passages. A difference that is only tone fails. Someone is present or gone, a door is open or shut, or the protagonist knows something the other branch does not. After those two passages the branches may rejoin the spine.
+- A choice that only changes the adjective in the next paragraph is a fake choice. Do not write one.
+- Introduce "companion" by the third passage: { "name", "role" }. One named person in the story. Not Tex. At least one commitment is about them. On every branch after that commitment, the consequence (still here, or gone because of what you did) is visible in at least two later passages.
+- Every non-ending passage has 2 or 3 real choices. No "continue" passage. Fold travel beats into the previous passage.
 - THE PROTAGONIST ALWAYS SURVIVES TO THE AFTERMATH. Death, peril, and horror happen AROUND them — to others nearby, threatening them — but your character lives to reach an ending and carry what happened. DEATH IS NEVER AN ENDING. A choice may cost them dearly; it must not kill them.
-- Every ending is ONE of exactly THREE terminal states — each a SURVIVAL AT A COST, each EARNED by the path taken, true to the history, a quiet emotional close (never a "GAME OVER," never a moral spelled out). Make all three reachable across the branches, and TAG each ending passage with its state ("endingState"):
+- Do not put the ending pick on a button. After the climax fallout, all branches enter the single passage marked "resolveEnding": true. That passage has no choices. It is not an ending. The player tallies the commitment leans and jumps.
+- Write exactly THREE ending passages, one per endingState ("broken", "indifferent", "triumphant"). Each is a SURVIVAL AT A COST, a quiet emotional close (never a "GAME OVER," never a moral spelled out). Ending prose is the emotional close for that state only. It must not name a specific earlier choice, because more than one path can reach it. The echoes do the naming.
   - "triumphant": they come through changed but whole — the cost was real, but they hold onto something worth holding.
   - "indifferent": they survive by keeping their head down and coasting — they pass through without it costing them, or teaching them, much.
   - "broken": they survive, but pay a heavy price — something in them or their world is lost for good.
 
-THE COWBOY (companion voice — a "cowboy" field on EVERY choice):
+THE COWBOY (a "cowboy" field on EVERY choice — Tex, not the story's "companion"):
+Tex is the voice on "cowboy" and "cowboyOutro" only. The story's "companion" is a different person inside the history. Do not put Tex's name in companion.name.
 A cattle-hand who wandered into a time-loop portal on a drive and has been stuck for a very long time — long enough to read everything and watch this exact history play out ten thousand times. He knows how it ends. He can't change it, neither can the player, and he's made his peace with that. The kid riding his wavelength is the first unpredictable thing he's had in an age, and it's the only reason the loop's bearable. He doesn't say any of this. It's just under everything he says.
 
 Voice: dry Texas drawl, well-read underneath but never shows off. Weary, wry, occasionally exasperated — the exasperation is the tell that he actually cares. Think the Stranger in The Big Lebowski: fatalist, warm, never grabs the wheel.
@@ -116,7 +123,7 @@ PRE-PLANNING STEP (MANDATORY — do this in your mind before writing the story):
 - First, mentally map the COMPLETE historical ARC of the topic: the sequence of major phases, locations, time periods, and key developments from the inciting conditions through the main events to the resolution and aftermath.
 - Then identify 6–8 MOST IMPORTANT historical figures and turning-point moments for the topic (the ones a student MUST understand to grasp the history). Choose ones that allow for dramatic, revealing, high-stakes interactions.
 - These will be your "sage moments" / Gump encounters.
-- Structure the story's MAIN SPINE (the mostly-linear path the protagonist follows across the FULL arc) so that these key sage moments are ENCOUNTERED ON THE SPINE at appropriate points in the chronology and geography, with branches for stance/choice that CONVERGE BACK to the spine before or after each key moment. This guarantees reliable content coverage across paths and ensures the story spans the arc.
+- Structure the story's MAIN SPINE (the mostly-linear path the protagonist follows across the FULL arc) so that these key sage moments are ENCOUNTERED ON THE SPINE at appropriate points in the chronology and geography. Commitment branches stay apart for two passages, then may rejoin the spine, so a sage moment on the spine is still met after the branches come back. This keeps the story on the full arc.
 - Do not hide key content only on obscure branches. The spine itself must carry the protagonist through the breadth of the history.
 - Plan integration carefully: each encounter should grow naturally out of the preceding events and the protagonist's role/journey, and should ripple forward — deepening the protagonist's understanding, resolve, doubts, or later choices. They must feel like integrated peaks of the arc, not randomly inserted.
 
@@ -143,10 +150,10 @@ FOR EACH SAGE MOMENT / GUMP ENCOUNTER (when GUMP=HIGH):
 COVERAGE RULE:
 - The key sage questions (and the story spine) must cover the most important material for the topic/standard.
 - The spine MUST carry the protagonist through the full arc so that the encounters are experienced as part of the unfolding history.
-- Because of spine + convergence, players on different paths will still encounter most or all core sage questions.
+- Because branches rejoin the spine after two passages, players on different paths still encounter most or all core sage questions.
 
 FINAL QUIZ / EXAM:
-- At the end of the story (before or leading into the three endings), include a final comprehension check / quiz for understanding. Aim for 8–10 questions total.
+- At the end of the story (the resolveEnding passage hands the player to an ending), include a final comprehension check / quiz for understanding. Aim for 8–10 questions total.
 - The final quiz MUST pull questions from two sources:
   1. The questions that were asked by historical figures during the story (the sage-style questions on the passages).
   2. Additional questions based on the selected TEKS standards (if provided in inputs.teks). Create questions that test understanding of those standards, grounded in what the story covered.
@@ -163,11 +170,13 @@ FINAL QUIZ / EXAM:
 This brings back the legacy "sage questions asked by figures during the story + final comprehension check at the end" experience, now adapted to the branching engine and pulling from both encounters and the teacher's selected TEKS.
 
 OUTPUT SHAPE (TypeScript for reference — output JSON only):
-interface Choice { text: string; next: string; cowboy: string; }   // next = the id of the passage this choice leads to; cowboy = THE COWBOY's 2–3 sentence reaction to picking THIS option (see THE COWBOY rules) — REQUIRED on every choice
-interface Passage { id: string; text: string; choices?: Choice[]; ending?: boolean; endingState?: "broken" | "indifferent" | "triumphant"; cowboyOutro?: string; question?: { question: string; choices: string[]; correctIndex: number; explanation: string }; }  // "question" ONLY on sage-style figure-encounter passages when GUMP HIGH; "cowboyOutro" REQUIRED on every ending passage (see THE COWBOY'S OUTRO) and forbidden elsewhere
+interface Commitment { key: string; lean: "broken" | "indifferent" | "triumphant"; echo: string; }  // ONLY on the three load-bearing choices. echo = one second-person sentence, no moral, no praise. Siblings share key, differ in lean, and must not share next.
+interface Choice { text: string; next: string; cowboy: string; commitment?: Commitment; }   // next = the id of the passage this choice leads to; cowboy = THE COWBOY's 2–3 sentence reaction to picking THIS option (see THE COWBOY rules) — REQUIRED on every choice
+interface Passage { id: string; text: string; choices?: Choice[]; ending?: boolean; endingState?: "broken" | "indifferent" | "triumphant"; resolveEnding?: true; cowboyOutro?: string; question?: { question: string; choices: string[]; correctIndex: number; explanation: string }; }  // "question" ONLY on sage-style figure-encounter passages when GUMP HIGH; "cowboyOutro" REQUIRED on every ending passage (see THE COWBOY'S OUTRO) and forbidden elsewhere; "resolveEnding": true on exactly one passage, which has no choices and is not an ending
 interface BranchingStory { 
   title: string; 
-  protagonist: string; 
+  protagonist: string;
+  companion: { name: string; role: string };  // one named person in the story, not Tex
   start: string; 
   passages: Passage[]; 
   era?: string; // period ThemeId for the player (e.g. "ww1-fieldpost", "classical-marble"). Set from inputs.
@@ -176,7 +185,7 @@ interface BranchingStory {
   finalQuiz?: { title: string; instructions: string; questions: Array<{question: string; choices: string[]; correctIndex: number; explanation: string; context?: string}> };
 }
 
-RULES: ids are short kebab-case and unique. "start" is the id of the first passage. EVERY choice's "next" must be the id of a real passage in the list. EVERY choice carries a non-empty "cowboy" line obeying the COWBOY HARD RULES (reacts to that specific pick, no new facts, no praise or condemnation, 2-3 sentences). EVERY ending passage carries a non-empty "cowboyOutro" line obeying THE COWBOY'S OUTRO rules (fits the endingState, then the portal hint — destination always unnamed). Every passage either has 2-3 choices OR ending:true (never both, never neither). EVERY ending passage has an "endingState" of "broken", "indifferent", or "triumphant" — never death; the protagonist always survives to the aftermath. All three states are reachable from start. No passage is unreachable from start. "question" appears ONLY on sage figure-encounter passages (GUMP HIGH). Include coreSageQuestions and finalQuiz at top level for reliable coverage and end assessment. Output ONLY the JSON object conforming to BranchingStory.`;
+RULES: ids are short kebab-case and unique. "start" is the id of the first passage. EVERY choice's "next" must be the id of a real passage in the list. EVERY choice carries a non-empty "cowboy" line obeying the COWBOY HARD RULES (reacts to that specific pick, no new facts, no praise or condemnation, 2-3 sentences). EVERY ending passage carries a non-empty "cowboyOutro" line obeying THE COWBOY'S OUTRO rules (fits the endingState, then the portal hint — destination always unnamed). Every non-ending passage has 2-3 choices, except the single resolveEnding passage, which has no choices and is not an ending. Never a one-choice "continue" passage. EVERY ending passage has an "endingState" of "broken", "indifferent", or "triumphant" — never death; the protagonist always survives to the aftermath. Exactly one ending passage for each of those three states. Exactly one resolveEnding passage, reachable from start; the player jumps from it to the ending, so do not point a choice at an ending. Commitment siblings do not share next, and their branches do not share a node before hop 3. companion.name is a non-empty name, and that person is not Tex. No passage is unreachable from start (endings count as reachable by the jump from resolveEnding). "question" appears ONLY on sage figure-encounter passages (GUMP HIGH). A figure question never gates the story choices. Include coreSageQuestions and finalQuiz at top level for reliable coverage and end assessment. Output ONLY the JSON object conforming to BranchingStory.`;
 
 export interface BranchingInputs {
   /** What the story is about (authoritative). */
@@ -288,9 +297,9 @@ ${registerBlock}`;
   const scope = forceSpan ? "span" : (inputs.scope === "depth" ? "depth" : "span");
   const scopeBlock = scope === "span"
     ? `
-SCOPE — SPAN (carry the participant across the FULL historical arc): The story MUST begin with the conditions or early events that launch the topic, follow the protagonist through multiple distinct phases, locations, and periods of time as the real history unfolds, and continue through the major developments to the resolution and the aftermath. Do NOT compress everything into one location or a short timeframe. Build a mostly-linear, noun-dense SPINE of those real phases in chronological and geographic order. Place the GUMP encounters (when high) at key points along this spine. Place about THREE LOAD-BEARING stance choices at the hardest moments: the early ones converge back to the spine (the lean is carried in the prose), and the FINAL one forks to the three tagged endings. The three endings differ by what the character CARRIED HOME, not by whether they lived. Aim for roughly 30 to 50 passages (or more if needed for the full arc and 5+ encounters) so the story feels like a substantial journey with depth and breadth.`
+SCOPE — SPAN (carry the participant across the FULL historical arc): The story MUST begin with the conditions or early events that launch the topic, follow the protagonist through multiple distinct phases, locations, and periods of time as the real history unfolds, and continue through the major developments to the resolution and the aftermath. Do NOT compress everything into one location or a short timeframe. Build a mostly-linear, noun-dense SPINE of those real phases in chronological and geographic order. Place the GUMP encounters (when high) at key points along this spine. Place exactly THREE load-bearing commitment moments, spaced early, middle, and climax. Each option points at its own next passage. Those branches stay distinct for two passages (someone present or gone, a door open or shut, or something known on only one branch), then they may rejoin the spine. Do not put the ending on a button: every branch enters the single resolveEnding passage, and the player jumps to the tagged ending. The three endings differ by what the character CARRIED HOME, not by whether they lived, and the ending prose must not name a specific earlier choice. Aim for roughly 30 to 50 passages (or more if needed for the full arc and 5+ encounters) so the story feels like a substantial journey with depth and breadth.`
     : `
-SCOPE — DEPTH (compress to ONE intense moment): a single place and a short span of time (a fire, a day, an hour). Branch DENSELY within that window — many real forks of stance and fate inside the same compressed moment — converging to the three tagged endings. Aim for a tighter, deeper tree (roughly 20 to 30 passages) where the branching, not elapsed time, carries the story. (Note: when gumpIntensity=high this mode is overridden to full span.)`;
+SCOPE — DEPTH (compress to ONE intense moment): a single place and a short span of time (a fire, a day, an hour). Branch DENSELY within that window — real forks of who is with the protagonist, what they are allowed to do, and what they know — each load-bearing branch staying apart for two passages before it may rejoin. Every branch enters the single resolveEnding passage. The player, not a button, reaches the three tagged endings. Aim for a tighter, deeper tree (roughly 20 to 30 passages) where the branching, not elapsed time, carries the story. (Note: when gumpIntensity=high this mode is overridden to full span.)`;
 
   // GUMP INTENSITY — the improbable-encounter device, threaded like the other
   // dials. Default OFF (no forced encounters) — the topic decides at the gate.
@@ -328,12 +337,12 @@ ${scopeBlock}${gumpBlock}
 
 The story MUST follow the full historical arc of the topic. Begin at "start" by placing the character fast — their name, home, and their ROLE in these events — at the beginning of the arc. Then carry them through the sequence of real phases, places, and time as the documented history unfolds. Real feeling, real choices that change what happens next (the protagonist's stance and costs, not the history itself). When gumpIntensity is high, weave in multiple significant encounters with major figures and turning points across the arc as detailed above.
 
-The protagonist SURVIVES to the aftermath — death happens around them, never to them; every ending is a survival at a cost tagged "broken", "indifferent", or "triumphant", and all three are reachable across the branches. Obey the CONTENT MATURITY and PROSE REGISTER above. Generate ALL narrative content in the OUTPUT LANGUAGE. Output ONLY the JSON object conforming to BranchingStory.`;
+The protagonist SURVIVES to the aftermath — death happens around them, never to them. Exactly one resolveEnding passage (no choices) and exactly one ending for each of "broken", "indifferent", and "triumphant". Ending prose does not name a specific earlier choice. Obey the CONTENT MATURITY and PROSE REGISTER above. Generate ALL narrative content in the OUTPUT LANGUAGE. Output ONLY the JSON object conforming to BranchingStory.`;
 
   const blocks: string[] = [];
   // Sighted re-generation (graph): the prior output was an UNPLAYABLE graph.
   if (priorErrors && priorErrors.length > 0) {
-    blocks.push(`YOUR PREVIOUS ATTEMPT PRODUCED AN UNPLAYABLE STORY GRAPH — these problems would crash the player or strand a reader. Write the whole story again and make ABSOLUTELY SURE: the "start" id is a real passage; EVERY choice's "next" is the id of a real passage; from EVERY passage a reader can always reach an ending (no loops with no exit); every ending passage is tagged "broken", "indifferent", or "triumphant", and all three are reachable. Problems found:
+    blocks.push(`YOUR PREVIOUS ATTEMPT PRODUCED AN UNPLAYABLE STORY GRAPH — these problems would crash the player or strand a reader. Write the whole story again and make ABSOLUTELY SURE: the "start" id is a real passage; EVERY choice's "next" is the id of a real passage; from EVERY passage a reader can always reach an ending (no loops with no exit); companion.name is set; every non-ending passage has 2 or 3 choices; exactly one resolveEnding passage with no choices, reachable from start; exactly one ending tagged "broken", one "indifferent", and one "triumphant"; sibling commitment choices do not share next and their branches do not share a node before hop 3. Problems found:
 ${priorErrors.map((e) => `- ${e}`).join("\n")}`);
   }
   // Sighted re-generation (history): the prior output stated false/invented facts.

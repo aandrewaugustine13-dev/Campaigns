@@ -4,8 +4,9 @@
 //
 // The pivot: instead of assembling pinned beats, the generator writes ONE
 // continuous, branching STORY — flowing prose passages, 6th-grade reading level,
-// real choices that change what the player reads next, TWO earned endings, length
-// driven by the story. No day-counts, no resource bars. Just story + choices.
+// real choices that change what the player reads next, three commitment moments
+// that stay apart for two passages, then one resolveEnding and three endings.
+// Length driven by the story. No day-counts, no resource bars. Just story + choices.
 //
 // This proves CONTENT only: generate one branching narrative as plain JSON,
 // sanity-check that the branches connect, write it to a file, print the whole
@@ -92,7 +93,7 @@ async function main() {
   const client = new GoogleGenAI({ apiKey });
   const response = await client.models.generateContent({
     model: MODEL,
-    contents: `${topic.brief}\n\nWrite the complete branching story now, beginning at "start" with the character's name and home and the moment the history reaches them. Simple words, short sentences, real feeling, real choices that change what happens next, exactly two earned endings. Output ONLY the JSON object conforming to BranchingStory.`,
+    contents: `${topic.brief}\n\nWrite the complete branching story now, beginning at "start" with the character's name and home and the moment the history reaches them. Simple words, short sentences, real feeling, real choices that change who is with the protagonist, what they may do, and what they know. Exactly three commitment moments, each option its own next, branches apart for two passages, then one resolveEnding and one ending for each of broken, indifferent, and triumphant. Output ONLY the JSON object conforming to BranchingStory.`,
     config: {
       systemInstruction: SYSTEM_PROMPT,
       maxOutputTokens: 16000,

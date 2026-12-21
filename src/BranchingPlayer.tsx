@@ -14,6 +14,9 @@ import {
   isEnding,
   validateStory,
   shuffleStoryQuestions,
+  tallyCommitmentLean,
+  leansFromHistory,
+  commitmentEchoes,
   type BranchingStory,
   type ChoiceStep,
   type PlayResult,
@@ -55,6 +58,30 @@ interface BranchingPlayerProps {
    * fingerprint of the frozen cartridge is used so scores land today. */
   campaignId?: string;
   campaignVersion?: number;
+}
+
+// New-graph rules. Checked-in cartridges (1812, suffrage, reconstruction) and
+// the small legacy fixtures predate companion / resolveEnding. They still play
+// when these are the only errors. A story that opts into the new shape
+// (companion, a commitment, or resolveEnding) must pass the full validator.
+const LEGACY_GRAPH_CODES = new Set([
+  "choice-count",
+  "commitment",
+  "diverge",
+  "resolve-ending",
+  "companion",
+  "ending-coverage",
+]);
+
+function declaresCommitmentGraph(story: BranchingStory): boolean {
+  if (story.companion) return true;
+  return story.passages.some((p) => p.resolveEnding === true || p.choices?.some((c) => c.commitment != null));
+}
+
+export function canPlayStory(story: BranchingStory, validation: StoryValidation): boolean {
+  if (validation.playable) return true;
+  if (declaresCommitmentGraph(story)) return false;
+  return validation.findings.every((f) => f.level !== "error" || LEGACY_GRAPH_CODES.has(f.code));
 }
 
 function BackLink({ onBack }: { onBack?: () => void }) {
@@ -294,36 +321,16 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
   // Validate up front: the player only ever runs a story proven safe start-to-end,
   // so a malformed graph degrades gracefully instead of rendering into a wall.
   const validation = useMemo(() => validateStory(story), [story]);
-
-  // Helper to find the eventual ending state for a given passage (for choice hints)
-  function getReachableEnding(startId: string): "broken" | "indifferent" | "triumphant" | null {
-    const visited = new Set<string>();
-    const stack: string[] = [startId];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      if (visited.has(id)) continue;
-      visited.add(id);
-      const p = byId.get(id);
-      if (!p) continue;
-      if (p.endingState) return p.endingState;
-      if (p.choices && p.choices.length > 0) {
-        for (const ch of p.choices) {
-          stack.push(ch.next);
-        }
-      }
-    }
-    return null;
-  }
+  const playable = canPlayStory(story, validation);
 
   const [currentId, setCurrentId] = useState(story.start);
   const [history, setHistory] = useState<ChoiceStep[]>([]);
   // onEnd / onUnplayable fire exactly once per playthrough (a ref survives re-renders).
   const firedRef = useRef(false);
 
-  // For in-story sage/figure questions. answeredQuestion is the RECORDED answer
-  // for the current passage — null means unanswered, and unanswered GATES the
-  // story choices (BUG 1). feedbackHidden only collapses the feedback panel;
-  // it must never clear the recorded answer or the gate would re-lock.
+  // For in-story sage/figure questions. Answering records feedback. It does
+  // not gate the story choices — the passage choices render either way.
+  // feedbackHidden only collapses the feedback panel.
   const [answeredQuestion, setAnsweredQuestion] = useState<number | null>(null);
   const [feedbackHidden, setFeedbackHidden] = useState(false);
 
@@ -360,21 +367,14 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // Track recent choice for consequence feedback + the cowboy's reaction to it
-  const [recentChoice, setRecentChoice] = useState<{text: string, lean?: "broken" | "indifferent" | "triumphant", cowboy?: string} | null>(null);
+  // The cowboy's reaction to the pick just made. The lean is not shown.
+  const [recentChoice, setRecentChoice] = useState<{ text: string; cowboy?: string } | null>(null);
 
   const current = byId.get(currentId);
 
   // Progress for student: clear step counter (even in branching, shows how far in their path)
   const currentStep = history.length + 1;
   const totalPassages = story.passages.length;
-
-  // Compute leans from the path for visual trail
-  const pathLeans = useMemo(() => {
-    return history
-      .map(h => getReachableEnding(h.next))
-      .filter(Boolean) as ("broken" | "indifferent" | "triumphant")[];
-  }, [history]);
 
   // Lightweight collection for sense of accomplishment
   const visitedPassageIds = useMemo(() => {
@@ -420,14 +420,9 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
 
   const choose = useCallback((choiceIndex: number) => {
     const p = byId.get(currentId);
-    // BUG-1 gate: a figure question must be ANSWERED before the story advances.
-    // The buttons are also disabled, but this is the hard stop.
-    if (p?.question && answeredQuestion === null) return;
     const c = p?.choices?.[choiceIndex];
     if (!c || !byId.has(c.next) || isAdvancing) return; // defensive + prevent double
-    const nextP = byId.get(c.next);
-    const lean = nextP?.endingState || getReachableEnding(c.next);
-    setRecentChoice({ text: c.text, lean: lean || undefined, cowboy: c.cowboy?.trim() || undefined });
+    setRecentChoice({ text: c.text, cowboy: c.cowboy?.trim() || undefined });
     setSelectedChoiceIndex(choiceIndex);
     setIsAdvancing(true);
     // Small delay + visual feedback for smoother "page turn" feel between passages
@@ -437,7 +432,7 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
       setIsAdvancing(false);
       setSelectedChoiceIndex(null);
     }, 200); // slightly longer to show feedback
-  }, [byId, currentId, isAdvancing, answeredQuestion]);
+  }, [byId, currentId, isAdvancing]);
 
   // Text-to-speech handler using Web Speech API
   const handleSpeak = useCallback(() => {
@@ -498,27 +493,37 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
   }, []);
 
   useEffect(() => {
-    if (!validation.playable && !firedRef.current) {
+    if (!playable && !firedRef.current) {
       firedRef.current = true;
       onUnplayable?.(validation);
       return;
     }
-    if (validation.playable && isEnding(current) && !firedRef.current) {
+    if (playable && isEnding(current) && !firedRef.current) {
       firedRef.current = true;
       onEnd?.({ endingId: currentId, history });
     }
-  }, [validation, current, currentId, history, onEnd, onUnplayable]);
+  }, [playable, validation, current, currentId, history, onEnd, onUnplayable]);
+
+  // resolveEnding has no button. Tally the commitments taken and jump.
+  // A later commitment wins; with none taken, the tally is indifferent.
+  useEffect(() => {
+    if (!playable || !current?.resolveEnding) return;
+    const lean = tallyCommitmentLean(leansFromHistory(story, history));
+    const ending = story.passages.find((p) => isEnding(p) && p.endingState === lean);
+    if (!ending || ending.id === currentId) return;
+    setCurrentId(ending.id);
+  }, [playable, current, currentId, history, story]);
 
   // A broken story (or a missing current passage, the runtime safety net) → fallback.
-  if (!validation.playable || !current) return <Unplayable onBack={onBack} era={era} />;
+  if (!playable || !current) return <Unplayable onBack={onBack} era={era} />;
 
   const ended = isEnding(current);
+  const isResolve = current.resolveEnding === true;
+  const carry = ended ? commitmentEchoes(story, history) : [];
 
   // Determine passage type for visual distinction
   const hasFigureQuestion = !!current.question;
-  const hasChoices = !ended && (current.choices?.length ?? 0) > 0;
-  // BUG-1: the figure question GATES the story — choices unlock only once answered.
-  const choicesLocked = hasFigureQuestion && answeredQuestion === null;
+  const hasChoices = !ended && !isResolve && (current.choices?.length ?? 0) > 0;
 
   // Ending visuals for the three distinct endings
   const endingVisuals = {
@@ -593,16 +598,6 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               style={{ width: `${Math.min(100, Math.round((currentStep / Math.max(1, totalPassages)) * 100))}%` }}
             />
           </div>
-          {/* Subtle path lean indicators - visual trail of choice consequences */}
-          {pathLeans.length > 0 && (
-            <div className="mt-1 flex justify-center gap-1" title="Your path's leaning so far">
-              {pathLeans.map((lean, idx) => {
-                const v = endingVisuals[lean];
-                return <span key={idx} className={`${v.color} inline-block w-1.5 h-1.5 rounded-full`} style={{ backgroundColor: 'currentColor' }} />;
-              })}
-            </div>
-          )}
-
           {/* Light collection / progress elements for sense of accomplishment */}
           {(figuresMet.length > 0 || keyMomentsExperienced > 0) && (
             <div className="mt-0.5 text-center text-xs sm:text-[9px] text-[var(--player-text-muted)] tracking-wider flex justify-center gap-3">
@@ -701,9 +696,6 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
             {!ended && recentChoice && !recentChoice.cowboy && (
               <div className="mb-2 text-xs text-[var(--player-text-muted)] italic border-l-2 border-[var(--player-border-muted)] pl-2">
                 Because you chose this...
-                {recentChoice.lean && (
-                  <span className={`ml-1 inline-block w-1 h-1 rounded-full ${endingVisuals[recentChoice.lean].color}`} style={{ backgroundColor: 'currentColor' }} />
-                )}
               </div>
             )}
 
@@ -724,6 +716,17 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
                 <span className="font-medium tracking-wide">{isSpeaking ? 'Stop' : 'Read'}</span>
               </button>
             </div>
+
+            {carry.length > 0 && (
+              <div data-slot="what-you-carry" className="mb-4">
+                <div className="text-xs uppercase tracking-[2px] text-[var(--player-text-muted)] mb-2">What you carry</div>
+                <ul className="space-y-1 text-sm leading-[1.6] text-[var(--player-text-prose)]">
+                  {carry.map((echo, i) => (
+                    <li key={i}>{echo}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <p className="text-lg sm:text-xl leading-[1.7] sm:leading-[1.75] font-serif whitespace-pre-line text-[var(--player-text-prose)]">
               {current.text}
@@ -758,8 +761,8 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
                 ))}
               </div>
             ) : feedbackHidden ? (
-              // Collapsed feedback — the answer stays RECORDED (the gate stays open);
-              // clearing it here would re-lock the story choices below.
+              // Collapsed feedback. The answer stays recorded; hiding it does not
+              // change the story choices, which were never locked.
               <button
                 onClick={() => setFeedbackHidden(false)}
                 className="mt-3 px-2 py-1 text-sm text-[var(--player-text-accent-2)] underline hover:text-[var(--player-text-accent)] transition-all duration-150 ease-out min-h-[32px]"
@@ -1045,53 +1048,38 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               </div>
             )}
           </>
-        ) : (
+        ) : isResolve ? null : (
           <>
             {/* Decision moment indicator (only for non-figure passages) */}
-            {!ended && !hasFigureQuestion && (
+            {!hasFigureQuestion && (
               <div className="text-xs uppercase tracking-[2px] text-[var(--player-text-muted)] mb-1 flex items-center gap-1.5">
                 Make your choice
               </div>
             )}
-            {/* Trivia gate notice — the story is locked until the question is answered */}
-            {choicesLocked && (
-              <div className="text-xs uppercase tracking-[2px] text-[var(--player-figure-accent)] font-medium mb-1 flex items-center gap-1.5">
-                Answer the question above to continue
-              </div>
-            )}
-            <div className={`space-y-3 pt-1 transition-all duration-200 ease-out ${isAdvancing ? 'opacity-70 pointer-events-none' : ''} ${choicesLocked ? 'opacity-50' : ''} ${!hasFigureQuestion ? 'border border-[var(--player-divider-muted)] rounded-[var(--player-card-radius)] p-2 bg-[var(--player-bg-card-muted)]' : ''}`}>
+            <div className={`space-y-3 pt-1 transition-all duration-200 ease-out ${isAdvancing ? 'opacity-70 pointer-events-none' : ''} ${!hasFigureQuestion ? 'border border-[var(--player-divider-muted)] rounded-[var(--player-card-radius)] p-2 bg-[var(--player-bg-card-muted)]' : ''}`}>
               {(current.choices ?? []).map((c, i) => {
               const isSelected = selectedChoiceIndex === i;
-              const leadsToEnding = getReachableEnding(c.next);
-              const endingHint = leadsToEnding ? endingVisuals[leadsToEnding] : null;
 
               return (
                 <button
                   key={i}
                   data-slot="choice"
                   onClick={() => choose(i)}
-                  disabled={isAdvancing || choicesLocked}
+                  disabled={isAdvancing}
                   className={`block w-full text-left px-4 py-4 min-h-[48px] flex items-center rounded-[var(--player-card-radius)] border transition-all duration-150 ease-out text-[var(--player-btn-text)] text-base sm:text-[17px] leading-[1.5] font-medium disabled:opacity-70 touch-manipulation
                     ${isSelected
                       ? 'border-[var(--player-btn-border-selected)] bg-[var(--player-btn-bg-selected)] scale-[1.02] shadow-sm player-choice-confirm'
-                      : endingHint 
-                        ? `border-[var(--player-btn-border)] bg-[var(--player-btn-bg)] hover:bg-[var(--player-btn-bg-hover)] hover:-translate-y-px active:scale-[0.985] active:bg-[var(--player-btn-bg-hover)] ${endingHint.border.replace('border-', 'hover:border-')}`
-                        : 'border-[var(--player-btn-border)] bg-[var(--player-btn-bg)] hover:bg-[var(--player-btn-bg-hover)] hover:-translate-y-px active:scale-[0.985] active:bg-[var(--player-btn-bg-hover)]'
-                    } ${endingHint ? 'pr-3' : ''}`}
+                      : 'border-[var(--player-btn-border)] bg-[var(--player-btn-bg)] hover:bg-[var(--player-btn-bg-hover)] hover:-translate-y-px active:scale-[0.985] active:bg-[var(--player-btn-bg-hover)]'
+                    }`}
                 >
                   <span className="flex items-center justify-between w-full">
                     <span className="flex items-center gap-2">
                       <span className="marker font-semibold opacity-85">{themeMarker(era, i)}</span>
                       <span>{c.text}</span>
                     </span>
-                    <span className="flex items-center gap-1 ml-2">
-                      {isSelected && (
-                        <span className="text-[var(--player-btn-accent)] text-sm transition-all duration-150 ease-out">→</span>
-                      )}
-                      {endingHint && (
-                        <span className={`${endingHint.color} inline-block w-1 h-1 rounded-full opacity-70`} style={{ backgroundColor: 'currentColor' }} title={`Leads toward ${endingHint.label}`} />
-                      )}
-                    </span>
+                    {isSelected && (
+                      <span className="text-[var(--player-btn-accent)] text-sm transition-all duration-150 ease-out">→</span>
+                    )}
                   </span>
                 </button>
               );

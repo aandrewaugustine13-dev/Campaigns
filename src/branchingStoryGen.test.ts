@@ -31,22 +31,38 @@ vi.mock("@google/genai", () => ({
   HarmBlockThreshold: { BLOCK_ONLY_HIGH: "BLOCK_ONLY_HIGH" },
 }));
 
-import { generateBranchingStory } from "../generator/branchingStoryGen";
-import { validateStory, type BranchingStory } from "../generator/branchingStory";
+import { generateBranchingStory, SYSTEM_PROMPT } from "../generator/branchingStoryGen";
+import { validateStory, type BranchingStory, type BranchingChoice } from "../generator/branchingStory";
 
-// A minimal VALID story: start forks to two endings — playable, two endings, no
-// traps, every choice carries its cowboy line, and every ending its cowboyOutro
-// (the generator enforces both).
+const COW = "We keep walking. Seen this bend before.";
+
+function fork(next: string): BranchingChoice[] {
+  return [
+    { text: "Take the lane", next, cowboy: COW },
+    { text: "Take the alley", next, cowboy: COW },
+  ];
+}
+
+// A minimal VALID story under the commitment graph: one load-bearing split,
+// two private passages on each branch, then the shared resolveEnding. The
+// player jumps to one ending per state. Every choice has its cowboy line,
+// and every ending its cowboyOutro (the generator enforces both).
 function validStory(): BranchingStory {
   return {
-    title: "T", protagonist: "x", start: "p1",
+    title: "T", protagonist: "Ned", companion: { name: "Mara", role: "sister" }, start: "p1",
     passages: [
-      { id: "p1", text: "Start.", choices: [
-        { text: "a", next: "e1", cowboy: "Reckon you had to." },
-        { text: "b", next: "e2", cowboy: "Seen that pick before." },
+      { id: "p1", text: "Mara waits at the gate with the lamp.", choices: [
+        { text: "Leave Mara", next: "a1", cowboy: COW, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
+        { text: "Keep Mara", next: "b1", cowboy: COW, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
       ] },
+      { id: "a1", text: "The lane is empty. Mara is not in it.", choices: fork("a2") },
+      { id: "a2", text: "A shuttered window. No lamp in it.", choices: fork("resolve") },
+      { id: "b1", text: "Mara walks at your shoulder.", choices: fork("b2") },
+      { id: "b2", text: "Mara lifts the lamp at the corner.", choices: fork("resolve") },
+      { id: "resolve", text: "The square holds still.", resolveEnding: true },
       { id: "e1", text: "End A.", ending: true, endingState: "triumphant", cowboyOutro: "Held together, mostly. Door's hummin' again." },
       { id: "e2", text: "End B.", ending: true, endingState: "broken", cowboyOutro: "Some rides cost. Another one's openin'." },
+      { id: "e3", text: "End C.", ending: true, endingState: "indifferent", cowboyOutro: "Passed through clean. Another door's openin' for us." },
     ],
   };
 }
@@ -66,6 +82,12 @@ function brokenStory(): BranchingStory {
 
 describe("generateBranchingStory — robustness (repair loop, exercised)", () => {
   beforeEach(() => { h.userMessages = []; h.responses = []; });
+
+  it("the prompt forbids converging a load-bearing choice onto one next scene", () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/MAY CONVERGE/);
+    expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
+    expect(SYSTEM_PROMPT).toMatch(/at least two passages/);
+  });
 
   it("the fixtures are what we think (valid is playable, broken has a dangling next)", () => {
     expect(validateStory(validStory()).playable).toBe(true);
@@ -139,7 +161,7 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
 
   it("re-generates when an ENDING is missing its cowboyOutro (same sighted companion feedback)", async () => {
     const mute = validStory();
-    delete (mute.passages[1] as any).cowboyOutro;
+    delete (mute.passages.find((p) => p.id === "e1") as { cowboyOutro?: string } | undefined)?.cowboyOutro;
     h.responses = [JSON.stringify(mute), JSON.stringify(validStory())];
 
     const res = await generateBranchingStory({ topic: "t", standard: "s" }, "key", { factGate: false });
@@ -170,19 +192,6 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
 describe("generateBranchingStory — factGate (history) is wired into the loop", () => {
   beforeEach(() => { h.userMessages = []; h.responses = []; });
 
-  function validStory(): BranchingStory {
-    return {
-      title: "T", protagonist: "x", start: "p1",
-      passages: [
-        { id: "p1", text: "Start.", choices: [
-          { text: "a", next: "e1", cowboy: "Reckon you had to." },
-          { text: "b", next: "e2", cowboy: "Seen that pick before." },
-        ] },
-        { id: "e1", text: "End A.", ending: true, endingState: "triumphant", cowboyOutro: "Held together, mostly. Door's hummin' again." },
-        { id: "e2", text: "End B.", ending: true, endingState: "broken", cowboyOutro: "Some rides cost. Another one's openin'." },
-      ],
-    };
-  }
   function storyWithClaim(text: string): BranchingStory {
     const s = validStory();
     s.passages[0].text = text; // the opening passage carries the (false) historical claim

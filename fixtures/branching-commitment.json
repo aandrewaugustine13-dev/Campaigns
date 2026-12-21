@@ -1,0 +1,212 @@
+{
+  "title": "The Lamp",
+  "protagonist": "Ned",
+  "companion": { "name": "Mara", "role": "sister who carries the lamp" },
+  "start": "start",
+  "passages": [
+    {
+      "id": "start",
+      "text": "The gate at the edge of town is shut. Mara stands there with the lamp.",
+      "question": {
+        "question": "Who holds the lamp at the gate?",
+        "choices": ["Mara", "The clerk", "A soldier", "The mayor"],
+        "correctIndex": 0,
+        "explanation": "Mara holds the lamp."
+      },
+      "choices": [
+        {
+          "text": "Leave Mara at the gate",
+          "next": "a1",
+          "cowboy": "Gate stays shut behind her. We go on without the light.",
+          "commitment": { "key": "gate", "lean": "broken", "echo": "You left Mara at the gate." }
+        },
+        {
+          "text": "Take Mara with you",
+          "next": "b1",
+          "cowboy": "She keeps the lamp. We walk with it.",
+          "commitment": { "key": "gate", "lean": "triumphant", "echo": "You kept Mara beside you." }
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "text": "The lane is empty. Mara is not in it.",
+      "choices": [
+        { "text": "Walk the lane", "next": "a2", "cowboy": "Empty lane. We hear our own steps." },
+        { "text": "Cut through the yard", "next": "a2", "cowboy": "Yard's quiet. No lamp ahead of us." }
+      ]
+    },
+    {
+      "id": "a2",
+      "text": "A shuttered window. No lamp in it.",
+      "choices": [
+        { "text": "Go on toward the square", "next": "mid", "cowboy": "Square's ahead. We still don't have her." },
+        { "text": "Take the alley", "next": "mid", "cowboy": "Alley smells like wet ash. We come out alone." }
+      ]
+    },
+    {
+      "id": "b1",
+      "text": "Mara walks at your shoulder. The lamp stays lit.",
+      "choices": [
+        { "text": "Walk the lane with her", "next": "b2", "cowboy": "Two sets of steps. The lamp throws a circle." },
+        { "text": "Cut through the yard with her", "next": "b2", "cowboy": "She holds the light low so we can see the ruts." }
+      ]
+    },
+    {
+      "id": "b2",
+      "text": "Mara lifts the lamp at the corner.",
+      "choices": [
+        { "text": "Go on toward the square with her", "next": "mid", "cowboy": "She doesn't hand it over. We keep moving." },
+        { "text": "Take the alley with her", "next": "mid", "cowboy": "Alley's narrow. The lamp finds the turn." }
+      ]
+    },
+    {
+      "id": "mid",
+      "text": "The clerk holds out a letter with your name on the line.",
+      "choices": [
+        {
+          "text": "Sell the letter",
+          "next": "c1",
+          "cowboy": "Coin on the wood. The paper leaves our hands.",
+          "commitment": { "key": "letter", "lean": "broken", "echo": "You sold the letter." }
+        },
+        {
+          "text": "Hide the letter",
+          "next": "d1",
+          "cowboy": "Coat's heavier. The clerk looks past us.",
+          "commitment": { "key": "letter", "lean": "indifferent", "echo": "You hid the letter in your coat." }
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "text": "The clerk's drawer shuts on the letter. The coin is warm.",
+      "choices": [
+        { "text": "Keep walking", "next": "c2", "cowboy": "Drawer's shut. We don't get that paper back." },
+        { "text": "Take the side street", "next": "c2", "cowboy": "Side street. The coin knocks in a pocket." }
+      ]
+    },
+    {
+      "id": "c2",
+      "text": "The drawer stays shut behind you.",
+      "choices": [
+        { "text": "Enter the square", "next": "climax", "cowboy": "Square opens up. Nothing in our hands but the coin." },
+        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round. The drawer's still shut." }
+      ]
+    },
+    {
+      "id": "d1",
+      "text": "The letter sits in your coat. The clerk turns to the next person.",
+      "choices": [
+        { "text": "Keep walking", "next": "d2", "cowboy": "Paper against the ribs. We don't open it." },
+        { "text": "Take the side street", "next": "d2", "cowboy": "Side street. The coat stays buttoned." }
+      ]
+    },
+    {
+      "id": "d2",
+      "text": "The coat is heavy. The letter is still there.",
+      "choices": [
+        { "text": "Enter the square", "next": "climax", "cowboy": "Square's busy. The letter stays where we put it." },
+        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round. We still haven't read it." }
+      ]
+    },
+    {
+      "id": "climax",
+      "text": "The square fills. Someone asks for the lamp.",
+      "choices": [
+        {
+          "text": "Keep the lamp lit",
+          "next": "e1",
+          "cowboy": "Flame stays up. Folks can see the step.",
+          "commitment": { "key": "lamp", "lean": "triumphant", "echo": "You kept the lamp lit." }
+        },
+        {
+          "text": "Put the lamp out",
+          "next": "f1",
+          "cowboy": "Wick pinches dark. We feel for the step.",
+          "commitment": { "key": "lamp", "lean": "broken", "echo": "You put the lamp out." }
+        },
+        {
+          "text": "Set the lamp on the step",
+          "next": "g1",
+          "cowboy": "It sits there. Not ours to carry, not out either.",
+          "commitment": { "key": "lamp", "lean": "indifferent", "echo": "You set the lamp on the step." }
+        }
+      ]
+    },
+    {
+      "id": "e1",
+      "text": "The lamp burns. People can see the step.",
+      "choices": [
+        { "text": "Step into the light", "next": "e2", "cowboy": "Light on the stones. We take the step." },
+        { "text": "Wait in the light", "next": "e2", "cowboy": "We hold still. The flame doesn't." }
+      ]
+    },
+    {
+      "id": "e2",
+      "text": "You reach the middle of the square in the light.",
+      "choices": [
+        { "text": "Stand in the square", "next": "resolve", "cowboy": "Square's full. We came this way anyhow." },
+        { "text": "Turn once, then stand", "next": "resolve", "cowboy": "One turn. Then we stop where the light is." }
+      ]
+    },
+    {
+      "id": "f1",
+      "text": "The lamp is dark. The step is hard to find.",
+      "choices": [
+        { "text": "Feel for the step", "next": "f2", "cowboy": "Boot finds the edge. No light to help us." },
+        { "text": "Ask which way", "next": "f2", "cowboy": "Somebody points. We still can't see it." }
+      ]
+    },
+    {
+      "id": "f2",
+      "text": "You reach the middle of the square in the dark.",
+      "choices": [
+        { "text": "Stand in the dark", "next": "resolve", "cowboy": "Dark square. We stop anyway." },
+        { "text": "Listen, then stand", "next": "resolve", "cowboy": "Voices on every side. We plant our feet." }
+      ]
+    },
+    {
+      "id": "g1",
+      "text": "The lamp sits on the step. It is not in your hand.",
+      "choices": [
+        { "text": "Leave it there", "next": "g2", "cowboy": "It stays on the stone. We don't pick it up." },
+        { "text": "Step past it", "next": "g2", "cowboy": "Past the flame. Not carrying it, not killing it." }
+      ]
+    },
+    {
+      "id": "g2",
+      "text": "You reach the middle of the square with empty hands.",
+      "choices": [
+        { "text": "Stand where you are", "next": "resolve", "cowboy": "Hands empty. We stop in the open." },
+        { "text": "Look back, then stand", "next": "resolve", "cowboy": "The step's still lit behind us. We don't go back." }
+      ]
+    },
+    {
+      "id": "resolve",
+      "text": "The square holds still.",
+      "resolveEnding": true
+    },
+    {
+      "id": "end-broken",
+      "text": "You stand in the square with empty hands.",
+      "ending": true,
+      "endingState": "broken",
+      "cowboyOutro": "Cost you something to get here. Door's hummin'. We go where it opens."
+    },
+    {
+      "id": "end-indifferent",
+      "text": "You cross the square and let the day go.",
+      "ending": true,
+      "endingState": "indifferent",
+      "cowboyOutro": "Passed through. Another door's openin' for us."
+    },
+    {
+      "id": "end-triumphant",
+      "text": "You cross the square with the lamp still yours.",
+      "ending": true,
+      "endingState": "triumphant",
+      "cowboyOutro": "Held the light. Somewhere new is hummin' for us."
+    }
+  ]
+}

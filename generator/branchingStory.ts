@@ -9,6 +9,17 @@
 // No phase windows, no day-count, no resources — the story is the graph.
 // ════════════════════════════════════════════════════════════════
 
+export type EndingLean = "broken" | "indifferent" | "triumphant";
+
+/** A load-bearing dilemma. Sibling options at the same moment share `key`
+ * and must lean different ways. `echo` is one second-person sentence the
+ * player shows verbatim — what this choice cost or kept, with no moral. */
+export interface ChoiceCommitment {
+  key: string;
+  lean: EndingLean;
+  echo: string;
+}
+
 export interface BranchingChoice {
   /** The option text shown on the button. */
   text: string;
@@ -20,6 +31,8 @@ export interface BranchingChoice {
    * never praises or condemns. Optional in the type (legacy stories predate
    * him); the generator enforces presence on every new story. */
   cowboy?: string;
+  /** Present only on a load-bearing choice. Texture choices omit it. */
+  commitment?: ChoiceCommitment;
 }
 
 /** A multiple-choice "sage-style" question triggered at a major historical figure encounter or turning point.
@@ -47,7 +60,10 @@ export interface BranchingPassage {
   /** Required on ending passages: the terminal STATE — always a SURVIVAL at a
    * cost. Death is NEVER an ending; the protagonist survives to the aftermath.
    * The validator rejects an ending without one of these three. */
-  endingState?: "broken" | "indifferent" | "triumphant";
+  endingState?: EndingLean;
+  /** The single handoff after the climax. No choices. Not an ending — the
+   * player tallies commitment leans and jumps to the matching ending. */
+  resolveEnding?: true;
   /** Teacher-curated image for this passage (added in review step). */
   image?: {
     thumbUrl: string;
@@ -72,6 +88,9 @@ export interface BranchingPassage {
 export interface BranchingStory {
   title: string;
   protagonist: string;
+  /** One named person in the story. Not Tex. Legacy cartridges omit this;
+   * the validator requires a non-empty name on every new story. */
+  companion?: { name: string; role: string };
   /** The id of the first passage. */
   start: string;
   passages: BranchingPassage[];
@@ -209,8 +228,45 @@ export function shuffleStoryQuestions(story: BranchingStory): BranchingStory {
 // explicit ending:true is the authored form; a no-choices passage without the
 // flag is still treated as terminal so the player never walls a kid (the
 // validator warns about the missing flag, but it stays playable).
+// resolveEnding is the exception: no choices, and not an ending. The player
+// leaves it by jumping to the tallied ending.
 export function isEnding(p: BranchingPassage | undefined): boolean {
-  return !!p && (p.ending === true || !(p.choices && p.choices.length > 0));
+  if (!p || p.resolveEnding === true) return false;
+  return p.ending === true || !(p.choices && p.choices.length > 0);
+}
+
+const ENDING_LEANS: EndingLean[] = ["broken", "indifferent", "triumphant"];
+
+export function isEndingLean(v: unknown): v is EndingLean {
+  return v === "broken" || v === "indifferent" || v === "triumphant";
+}
+
+/** Latest commitment decides. Two earlier "broken" leans and a later
+ * "triumphant" resolve to triumphant. No commitment leaves a tie nothing
+ * later can break, which resolves to indifferent. */
+export function tallyCommitmentLean(leans: EndingLean[]): EndingLean {
+  return leans.length ? leans[leans.length - 1] : "indifferent";
+}
+
+export function leansFromHistory(story: BranchingStory, history: ChoiceStep[]): EndingLean[] {
+  const byId = passageMap(story);
+  const leans: EndingLean[] = [];
+  for (const step of history) {
+    const lean = byId.get(step.passageId)?.choices?.[step.choiceIndex]?.commitment?.lean;
+    if (isEndingLean(lean)) leans.push(lean);
+  }
+  return leans;
+}
+
+/** Echo sentences for the commitments actually taken, in order, verbatim. */
+export function commitmentEchoes(story: BranchingStory, history: ChoiceStep[]): string[] {
+  const byId = passageMap(story);
+  const echoes: string[] = [];
+  for (const step of history) {
+    const echo = byId.get(step.passageId)?.choices?.[step.choiceIndex]?.commitment?.echo;
+    if (typeof echo === "string" && echo.trim()) echoes.push(echo);
+  }
+  return echoes;
 }
 
 // ── Graph validation (robustness against real generator output) ───
@@ -223,7 +279,8 @@ export interface StoryFinding {
   level: "error" | "warn";
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
-      | "fact-gate" | "ending-state" | "cowboy";
+      | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
+      | "diverge" | "resolve-ending" | "companion" | "ending-coverage";
   message: string;
 }
 
@@ -247,9 +304,10 @@ function reachableFromStart(story: BranchingStory, byId: Map<string, BranchingPa
 }
 
 // Passages from which SOME ending is reachable (reverse fixpoint from terminals).
+// resolveEnding counts: the player jumps from it to an ending, so it is not a trap.
 function canReachEnding(story: BranchingStory, byId: Map<string, BranchingPassage>): Set<string> {
   const ok = new Set<string>();
-  for (const p of story.passages) if (isEnding(p)) ok.add(p.id);
+  for (const p of story.passages) if (isEnding(p) || p.resolveEnding === true) ok.add(p.id);
   let changed = true;
   while (changed) {
     changed = false;
@@ -263,6 +321,26 @@ function canReachEnding(story: BranchingStory, byId: Map<string, BranchingPassag
   return ok;
 }
 
+// Nodes within `maxDist` steps of `start`, including `start` at distance 0.
+function ball(byId: Map<string, BranchingPassage>, start: string, maxDist: number): Set<string> {
+  const seen = new Set<string>();
+  if (!byId.has(start)) return seen;
+  let frontier = [start];
+  seen.add(start);
+  for (let d = 0; d < maxDist; d++) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const c of byId.get(id)?.choices ?? []) {
+        if (!c || typeof c.next !== "string" || !byId.has(c.next) || seen.has(c.next)) continue;
+        seen.add(c.next);
+        next.push(c.next);
+      }
+    }
+    frontier = next;
+  }
+  return seen;
+}
+
 export function validateStory(data: unknown): StoryValidation {
   const findings: StoryFinding[] = [];
   const err = (code: StoryFinding["code"], message: string) => findings.push({ level: "error", code, message });
@@ -273,6 +351,9 @@ export function validateStory(data: unknown): StoryValidation {
   const s = data as BranchingStory;
   if (!Array.isArray(s.passages) || s.passages.length === 0) { err("passages", "passages must be a non-empty array"); return done(); }
   if (typeof s.start !== "string" || !s.start) { err("start", "start must be a non-empty string"); return done(); }
+  if (typeof s.companion?.name !== "string" || !s.companion.name.trim()) {
+    err("companion", "companion.name must be a non-empty string");
+  }
 
   const byId = new Map<string, BranchingPassage>();
   for (const p of s.passages) {
@@ -286,11 +367,20 @@ export function validateStory(data: unknown): StoryValidation {
   for (const p of s.passages) {
     if (!p?.id) continue;
     const hasChoices = Array.isArray(p.choices) && p.choices.length > 0;
+    if (p.resolveEnding === true) {
+      if (p.ending) err("resolve-ending", `${p.id}: resolveEnding is not an ending`);
+      if (hasChoices) err("resolve-ending", `${p.id}: resolveEnding must have no choices`);
+      if (p.endingState) err("resolve-ending", `${p.id}: resolveEnding must not carry endingState`);
+    }
     if (hasChoices && p.ending) warn("shape", `${p.id}: has both choices and ending:true (played as an ending)`);
-    if (!hasChoices && p.ending !== true) warn("dead-end", `${p.id}: no choices and no ending:true — played as an ending, but mark it explicitly`);
+    if (!hasChoices && p.ending !== true && p.resolveEnding !== true) warn("dead-end", `${p.id}: no choices and no ending:true — played as an ending, but mark it explicitly`);
+    if (!isEnding(p) && p.resolveEnding !== true && (!hasChoices || (p.choices?.length ?? 0) < 2)) {
+      err("choice-count", `${p.id}: non-ending passage has ${p.choices?.length ?? 0} choice(s); need 2 or 3`);
+    }
     for (const c of p.choices ?? []) {
       if (!c || typeof c.next !== "string" || !byId.has(c.next)) err("dangling-next", `${p.id}: choice → "${c?.next}" (no such passage)`);
     }
+    checkCommitmentMoment(p, byId, err);
   }
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
@@ -299,15 +389,34 @@ export function validateStory(data: unknown): StoryValidation {
   // canonical terminal states. Death is never an ending — an ending without a
   // valid endingState is rejected (the validator can't read prose, so the tag
   // is how "the protagonist survives to the aftermath" becomes machine-checkable).
-  const VALID_STATES = new Set(["broken", "indifferent", "triumphant"]);
+  const VALID_STATES = new Set(ENDING_LEANS);
   for (const p of s.passages) {
     if (p?.id && isEnding(p) && !VALID_STATES.has(p.endingState as string))
       err("ending-state", `${p.id}: ending has no valid endingState (must be "broken", "indifferent", or "triumphant" — death is never an ending)`);
   }
 
+  for (const lean of ENDING_LEANS) {
+    const n = s.passages.filter((p) => p?.id && isEnding(p) && p.endingState === lean).length;
+    if (n !== 1) err("ending-coverage", `expected exactly one "${lean}" ending, found ${n}`);
+  }
+
+  const resolves = s.passages.filter((p) => p?.resolveEnding === true);
+  if (resolves.length !== 1) {
+    err("resolve-ending", `expected exactly one resolveEnding passage, found ${resolves.length}`);
+  }
+
   // Reachability (only meaningful once start resolves).
   if (byId.has(s.start)) {
     const reach = reachableFromStart(s, byId);
+    // Endings are not linked by a button. The player jumps to them from
+    // resolveEnding, so a reachable resolveEnding makes each ending reachable.
+    if (resolves.length === 1 && reach.has(resolves[0].id)) {
+      for (const p of s.passages) {
+        if (p?.id && isEnding(p) && isEndingLean(p.endingState)) reach.add(p.id);
+      }
+    } else if (resolves.length === 1) {
+      err("resolve-ending", `${resolves[0].id}: resolveEnding is not reachable from start`);
+    }
     for (const p of s.passages) if (p?.id && !reach.has(p.id)) warn("unreachable", `${p.id}: unreachable from start`);
     const canEnd = canReachEnding(s, byId);
     for (const id of reach) {
@@ -316,4 +425,57 @@ export function validateStory(data: unknown): StoryValidation {
   }
 
   return done();
+}
+
+// One commitment moment: 2 or 3 siblings, one key, different leans, different
+// next ids, and no shared node before hop 3 (the passage after two private ones).
+function checkCommitmentMoment(
+  p: BranchingPassage,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const choices = p.choices ?? [];
+  const committed = choices.filter((c) => c?.commitment != null);
+  if (committed.length === 0) return;
+  if (committed.length !== choices.length) {
+    err("commitment", `${p.id}: a commitment moment mixes committed and texture choices`);
+  }
+  const keys = new Set(committed.map((c) => (typeof c.commitment?.key === "string" ? c.commitment.key.trim() : "")));
+  if (keys.size !== 1 || keys.has("")) {
+    err("commitment", `${p.id}: sibling commitment options must share one non-empty key`);
+  }
+  if (committed.length < 2 || committed.length > 3) {
+    err("commitment", `${p.id}: a commitment moment has ${committed.length} option(s); need 2 or 3`);
+  }
+  const leans = committed.map((c) => c.commitment?.lean);
+  if (new Set(leans).size !== leans.length || leans.some((l) => !isEndingLean(l))) {
+    err("commitment", `${p.id}: commitment options must have different leans`);
+  }
+  const nexts = committed.map((c) => c.next);
+  if (new Set(nexts).size !== nexts.length) {
+    err("commitment", `${p.id}: sibling commitment choices must not share next`);
+  }
+  for (const c of committed) {
+    if (typeof c.commitment?.echo !== "string" || !c.commitment.echo.trim()) {
+      err("commitment", `${p.id}: commitment echo must be a non-empty sentence`);
+    }
+  }
+  // Hop 1 is the branch's opening passage (the choice's next). Hop 2 is the
+  // passage after that. Those two stay private. Hop 3 may rejoin the spine.
+  const opens = nexts.filter((id) => byId.has(id));
+  const near = opens.map((id) => ball(byId, id, 1));
+  const mid = opens.map((id) => ball(byId, id, 2));
+  for (let i = 0; i < opens.length; i++) {
+    if (near[i].size < 2) {
+      err("diverge", `${p.id}: branch "${opens[i]}" ends before two passages`);
+    }
+    for (let j = i + 1; j < opens.length; j++) {
+      for (const node of near[i]) {
+        if (mid[j].has(node)) err("diverge", `${p.id}: branches share "${node}" before hop 3`);
+      }
+      for (const node of near[j]) {
+        if (node !== opens[j] && mid[i].has(node)) err("diverge", `${p.id}: branches share "${node}" before hop 3`);
+      }
+    }
+  }
 }

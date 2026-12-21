@@ -13,17 +13,25 @@
 // ════════════════════════════════════════════════════════════════
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, fireEvent, cleanup, act } from "@testing-library/react";
-import BranchingPlayer, { recordedAttemptScore, finalRecordedScore, COWBOY_DISPLAY_NAME } from "./BranchingPlayer";
+import BranchingPlayer, { recordedAttemptScore, finalRecordedScore, canPlayStory, COWBOY_DISPLAY_NAME } from "./BranchingPlayer";
 import suffrage from "../generator/branching-narrative-suffrage.json";
 import reconstruction from "../generator/branching-narrative-reconstruction.json";
 import war1812 from "../generator/branching-narrative-1812.json";
+import commitmentFixture from "../fixtures/branching-commitment.json";
 import {
   validateStory,
   passageMap,
+  tallyCommitmentLean,
   type BranchingStory,
   type PlayResult,
   type StoryValidation,
 } from "../generator/branchingStory";
+
+const commitmentStory = commitmentFixture as BranchingStory;
+
+function cloneStory(story: BranchingStory): BranchingStory {
+  return JSON.parse(JSON.stringify(story)) as BranchingStory;
+}
 
 const REAL_STORIES: Record<string, BranchingStory> = {
   "1812": war1812 as BranchingStory,
@@ -89,11 +97,17 @@ describe("branching player — robust to broken generator output", () => {
     ],
   };
   const benignUnreachable: BranchingStory = {
-    title: "Stray", protagonist: "x", start: "p1",
+    ...commitmentStory,
     passages: [
-      { id: "p1", text: "Start.", choices: [{ text: "finish", next: "end" }] },
-      { id: "end", text: "Done.", ending: true, endingState: "triumphant" },
-      { id: "stray", text: "Nobody reaches me.", ending: true, endingState: "indifferent" }, // unreachable, but harmless
+      ...commitmentStory.passages,
+      { id: "stray", text: "Nobody reaches me.", choices: [
+        { text: "wander", next: "stray-b" },
+        { text: "wait", next: "stray-b" },
+      ] },
+      { id: "stray-b", text: "Still nobody.", choices: [
+        { text: "back", next: "stray" },
+        { text: "around", next: "stray" },
+      ] },
     ],
   };
 
@@ -197,8 +211,8 @@ describe("branching player — the cowboy companion voice", () => {
   });
 });
 
-// ── TRIVIA GATE — a figure question BLOCKS story choices until answered ──
-describe("branching player — trivia gates advancement", () => {
+// ── FIGURE QUESTION — shown, but it does not gate the story choices ──
+describe("branching player — a figure question does not gate the story", () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); cleanup(); });
 
@@ -214,30 +228,14 @@ describe("branching player — trivia gates advancement", () => {
     ],
   };
 
-  it("cannot advance past an unanswered question; answering unlocks the choice", () => {
+  it("an unanswered question still renders the story choices", () => {
     const { container, getAllByRole } = render(<BranchingPlayer story={gateStory} />);
-    expect(container.textContent).toContain("Answer the question above to continue");
-
-    // Clicking the story choice BEFORE answering does nothing — still on q1.
-    const choiceBtn = () => getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("step forward"))!;
-    expect((choiceBtn() as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(choiceBtn());
-    act(() => { vi.advanceTimersByTime(300); });
-    expect(container.textContent).toContain("The general turns to you.");
-    expect(container.textContent).not.toContain("It is done.");
-
-    // Answer the question (any option counts as answered — feedback teaches).
-    const mcq = getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("Lee"))!;
-    fireEvent.click(mcq);
+    expect(container.textContent).toContain("Who commands here?");
     expect(container.textContent).not.toContain("Answer the question above to continue");
 
-    // "Hide feedback" collapses the panel but must NOT re-lock the gate.
-    const hide = getAllByRole("button").find((b) => (b.textContent ?? "").trim() === "Hide feedback")!;
-    fireEvent.click(hide);
-    expect((choiceBtn() as HTMLButtonElement).disabled).toBe(false);
-
-    // Now the choice advances.
-    fireEvent.click(choiceBtn());
+    const choiceBtn = getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("step forward")) as HTMLButtonElement;
+    expect(choiceBtn.disabled).toBe(false);
+    fireEvent.click(choiceBtn);
     act(() => { vi.advanceTimersByTime(300); });
     expect(container.textContent).toContain("It is done.");
   });
@@ -367,9 +365,10 @@ describe("branching player — plays all three real generated stories", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   for (const [name, story] of Object.entries(REAL_STORIES)) {
-    it(`${name}: validates playable and reaches BOTH endings with different histories`, () => {
+    it(`${name}: still plays to BOTH endings (legacy cartridge, new-graph rules do not block it)`, () => {
       const v = validateStory(story);
-      expect(v.playable, `${name} should be playable; findings: ${JSON.stringify(v.findings)}`).toBe(true);
+      expect(canPlayStory(story, v), `${name} should still play; findings: ${JSON.stringify(v.findings)}`).toBe(true);
+      expect(v.findings.some((f) => f.level === "error" && (f.code === "dangling-next" || f.code === "trap-no-ending" || f.code === "no-start"))).toBe(false);
 
       const byId = passageMap(story);
       const endings = story.passages.filter((p) => p.ending).map((p) => p.id);
@@ -392,4 +391,110 @@ describe("branching player — plays all three real generated stories", () => {
       cleanup();
     });
   }
+});
+
+// ── Commitment graph: real forks, tally, echoes, ungated questions ──
+describe("branching story — commitment graph", () => {
+  it("sibling commitment choices that share next fail validation", () => {
+    const story = cloneStory(commitmentStory);
+    const start = story.passages.find((p) => p.id === "start")!;
+    start.choices![1].next = start.choices![0].next;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "commitment" && /share next/.test(f.message))).toBe(true);
+  });
+
+  it("branches that share a node on hop 1 fail validation", () => {
+    const story = cloneStory(commitmentStory);
+    const b1 = story.passages.find((p) => p.id === "b1")!;
+    for (const c of b1.choices ?? []) c.next = "a2";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge" && /a2/.test(f.message))).toBe(true);
+  });
+
+  it("branches that rejoin on hop 3 pass", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
+  });
+
+  it("a non-ending passage with one choice fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const a2 = story.passages.find((p) => p.id === "a2")!;
+    a2.choices = [a2.choices![0]];
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "choice-count" && f.message.includes("a2"))).toBe(true);
+  });
+
+  it("two broken and a later triumphant resolves to triumphant", () => {
+    expect(tallyCommitmentLean(["broken", "broken", "triumphant"])).toBe("triumphant");
+  });
+
+  it("a tie with no later winner resolves to indifferent", () => {
+    expect(tallyCommitmentLean([])).toBe("indifferent");
+    expect(tallyCommitmentLean(["broken", "triumphant"])).toBe("triumphant");
+  });
+});
+
+describe("branching player — commitment tally, echoes, and choice labels", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); cleanup(); });
+
+  function clickChoice(utils: ReturnType<typeof render>, text: string) {
+    const btn = utils.getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith(text));
+    if (!btn) throw new Error(`no choice button "${text}"`);
+    fireEvent.click(btn);
+    act(() => { vi.advanceTimersByTime(250); });
+  }
+
+  it("choice button labels never contain broken, indifferent, or triumphant", () => {
+    const { container } = render(<BranchingPlayer story={commitmentStory} />);
+    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label.toLowerCase()).not.toMatch(/broken|indifferent|triumphant/);
+  });
+
+  it("an unanswered question still renders its story choices", () => {
+    const { container, getAllByRole } = render(<BranchingPlayer story={commitmentStory} />);
+    expect(container.textContent).toContain("Who holds the lamp at the gate?");
+    expect(container.textContent).not.toContain("Answer the question above to continue");
+    const choice = getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("Leave Mara at the gate")) as HTMLButtonElement;
+    expect(choice.disabled).toBe(false);
+  });
+
+  it("two broken and a later triumphant jumps to the triumphant ending and lists the echoes", () => {
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Sell the letter");
+    clickChoice(utils, "Keep walking");
+    clickChoice(utils, "Enter the square");
+    clickChoice(utils, "Keep the lamp lit");
+    clickChoice(utils, "Step into the light");
+    clickChoice(utils, "Stand in the square");
+
+    const text = utils.container.textContent ?? "";
+    const carry = text.indexOf("What you carry");
+    const first = text.indexOf("You left Mara at the gate.");
+    const second = text.indexOf("You sold the letter.");
+    const third = text.indexOf("You kept the lamp lit.");
+    const prose = text.indexOf("You cross the square with the lamp still yours.");
+    expect(carry).toBeGreaterThanOrEqual(0);
+    expect(first).toBeGreaterThan(carry);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+    expect(prose).toBeGreaterThan(third);
+    expect(text).toContain("Square's full. We came this way anyhow.");
+  });
+
+  it("a tie with no later winner jumps to the indifferent ending", () => {
+    const story = cloneStory(commitmentStory);
+    story.start = "resolve";
+    const { container } = render(<BranchingPlayer story={story} />);
+    expect(container.textContent).toContain("You cross the square and let the day go.");
+    expect(container.textContent).not.toContain("What you carry");
+  });
 });
