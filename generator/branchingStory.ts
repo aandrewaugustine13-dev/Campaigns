@@ -19,6 +19,9 @@ export type CommitmentTiming = "made-it" | "missed-it";
  * Only the climax commitment — not the fuse — sets this. */
 export type CommitmentHeed = "took" | "ignored";
 
+/** What this choice does to the one carried object. Omit means it stays as it is. */
+export type ItemAction = "take" | "give" | "lose";
+
 /** A load-bearing dilemma. Sibling options at the same moment share `key`
  * and must lean different ways. `echo` is one second-person sentence the
  * player shows verbatim — what this choice cost or kept, with no moral.
@@ -46,6 +49,10 @@ export interface BranchingChoice {
   cowboy?: string;
   /** Present only on a load-bearing choice. Texture choices omit it. */
   commitment?: ChoiceCommitment;
+  /** "take" means the player now holds story.item. "give" and "lose" mean they do not. */
+  itemAction?: ItemAction;
+  /** Offered only while the player holds story.item. The button text does not say so. */
+  requiresItem?: boolean;
 }
 
 /** A multiple-choice "sage-style" question triggered at a major historical figure encounter or turning point.
@@ -88,6 +95,9 @@ export interface BranchingPassage {
    * is "high" and the protagonist meets a real famous figure). Exactly one per
    * encounter; non-encounter passages carry none. */
   question?: BranchingQuestion;
+  /** One named person in the story (not Tex), set on an opening passage
+   * by the third passage and before the early commitment. */
+  companion?: { name: string; role: string };
   /** Tex's one warning, on the passage immediately before the climax
    * commitment. Shown before the choices, not after. At most one passage
    * sets it. Same voice as his choice lines: 2 sentences, no new facts,
@@ -109,6 +119,9 @@ export interface BranchingStory {
   /** One named person in the story. Not Tex. Legacy cartridges omit this;
    * the validator requires a non-empty name on every new story. */
   companion?: { name: string; role: string };
+  /** The one object a choice can take, give, or lose. At most one.
+   * Legacy cartridges omit it. id is a short slug; name is what the prose calls it. */
+  item?: { id: string; name: string };
   /** The id of the first passage. */
   start: string;
   passages: BranchingPassage[];
@@ -287,6 +300,19 @@ export function commitmentEchoes(story: BranchingStory, history: ChoiceStep[]): 
   return echoes;
 }
 
+/** Whether the choices already taken leave the player holding story.item.
+ * "take" sets it. "give" and "lose" clear it. */
+export function holdsItem(story: BranchingStory, history: ChoiceStep[]): boolean {
+  const byId = passageMap(story);
+  let holds = false;
+  for (const step of history) {
+    const action = byId.get(step.passageId)?.choices?.[step.choiceIndex]?.itemAction;
+    if (action === "take") holds = true;
+    else if (action === "give" || action === "lose") holds = false;
+  }
+  return holds;
+}
+
 // ── Graph validation (robustness against real generator output) ───
 // The generator is a model; it WILL eventually emit a broken graph. validateStory
 // is the reusable detector the player relies on to degrade gracefully (clear
@@ -298,7 +324,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed";
+      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint";
   message: string;
 }
 
@@ -369,7 +395,10 @@ export function validateStory(data: unknown): StoryValidation {
   const s = data as BranchingStory;
   if (!Array.isArray(s.passages) || s.passages.length === 0) { err("passages", "passages must be a non-empty array"); return done(); }
   if (typeof s.start !== "string" || !s.start) { err("start", "start must be a non-empty string"); return done(); }
-  if (typeof s.companion?.name !== "string" || !s.companion.name.trim()) {
+  const hasPassageCompanion = s.passages.some(
+    (p) => typeof p?.companion?.name === "string" && Boolean(p.companion.name.trim()),
+  );
+  if ((typeof s.companion?.name !== "string" || !s.companion.name.trim()) && !hasPassageCompanion) {
     err("companion", "companion.name must be a non-empty string");
   }
 
@@ -403,6 +432,8 @@ export function validateStory(data: unknown): StoryValidation {
 
   checkFuse(s, err);
   checkHeed(s, err);
+  checkItem(s, byId, err);
+  checkBlueprint(s, byId, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
@@ -630,6 +661,387 @@ function checkHeed(
     }
     if (!list.some((o) => o.heed === "took") || !list.some((o) => o.heed === "ignored")) {
       err("heed", `${key}: the heed key must include both "took" and "ignored"`);
+    }
+  }
+}
+
+const ITEM_ACTIONS: ItemAction[] = ["take", "give", "lose"];
+
+function isItemAction(v: unknown): v is ItemAction {
+  return v === "take" || v === "give" || v === "lose";
+}
+
+// No item field and no requiresItem: a legacy cartridge, or a story that
+// does not use the object. A story that gates a choice must name the item,
+// offer a take, leave one choice on that passage unlocked, and still have
+// a path to an ending that never takes it.
+function checkItem(
+  story: BranchingStory,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  let takes = 0;
+  let gated = 0;
+  for (const p of story.passages) {
+    for (const c of p?.choices ?? []) {
+      if (c?.itemAction != null && !isItemAction(c.itemAction)) {
+        err("item", `${p?.id ?? "?"}: itemAction must be ${ITEM_ACTIONS.map((a) => `"${a}"`).join(", ")}`);
+      }
+      if (c?.itemAction === "take") takes++;
+      if (c?.requiresItem === true) gated++;
+    }
+  }
+  const hasItem = story.item != null;
+  if (!hasItem && gated === 0) return;
+
+  if (gated > 0 && !hasItem) {
+    err("item", "a choice sets requiresItem but the story has no item");
+  }
+  if (gated > 0 && takes === 0) {
+    err("item", "a choice sets requiresItem but no choice has itemAction \"take\"");
+  }
+  if (!hasItem) return;
+
+  const id = story.item && typeof story.item.id === "string" ? story.item.id.trim() : "";
+  const name = story.item && typeof story.item.name === "string" ? story.item.name.trim() : "";
+  if (!id || !name) err("item", "story.item must be one object with a non-empty id and name");
+  if (takes === 0) err("item", "story.item needs at least one choice with itemAction \"take\"");
+  if (gated === 0) err("item", "story.item needs at least one choice with requiresItem");
+
+  for (const p of story.passages) {
+    const choices = p?.choices ?? [];
+    if (choices.length > 0 && choices.every((c) => c?.requiresItem === true)) {
+      err("item", `${p.id}: every choice requires the item`);
+    }
+  }
+
+  const arrival = new Map<string, Set<boolean>>();
+  const seen = new Set<string>();
+  const queue: { id: string; holding: boolean }[] = [{ id: story.start, holding: false }];
+  while (queue.length) {
+    const { id, holding } = queue.shift()!;
+    const mark = `${id}:${holding ? 1 : 0}`;
+    if (seen.has(mark)) continue;
+    seen.add(mark);
+    const p = byId.get(id);
+    if (!p) continue;
+    const states = arrival.get(id) ?? new Set<boolean>();
+    states.add(holding);
+    arrival.set(id, states);
+    for (const c of p.choices ?? []) {
+      if (c?.requiresItem === true && !holding) continue;
+      let nextHolding = holding;
+      if (c?.itemAction === "take") nextHolding = true;
+      else if (c?.itemAction === "give" || c?.itemAction === "lose") nextHolding = false;
+      if (typeof c?.next === "string") queue.push({ id: c.next, holding: nextHolding });
+    }
+  }
+
+  for (const p of story.passages) {
+    const choices = p?.choices ?? [];
+    if (!choices.some((c) => c?.requiresItem === true)) continue;
+    const states = arrival.get(p.id);
+    const onlyWithout = !!states && states.size > 0 && ![...states].some((h) => h);
+    const hasFree = choices.some((c) => c?.requiresItem !== true);
+    if (onlyWithout && !hasFree) {
+      err("item", `${p.id}: requiresItem is only reachable without the item, and every choice requires it`);
+    }
+  }
+
+  const walked = new Set<string>();
+  const open = [story.start];
+  let reachedEnd = false;
+  while (open.length) {
+    const id = open.shift()!;
+    if (walked.has(id)) continue;
+    walked.add(id);
+    const p = byId.get(id);
+    if (!p) continue;
+    if (isEnding(p) || p.resolveEnding === true) { reachedEnd = true; break; }
+    for (const c of p.choices ?? []) {
+      if (c?.itemAction === "take" || c?.requiresItem === true) continue;
+      if (typeof c?.next === "string") open.push(c.next);
+    }
+  }
+  if (!reachedEnd) err("item", "a path that never takes the item must still reach an ending");
+}
+
+type BlueprintStage = 0 | 1 | 2 | 3;
+type CommitmentSlot = "early" | "fuse" | "climax";
+
+// Fixed nine-slot blueprint. Runs only on stories that already have commitments
+// so legacy cartridges (1812, suffrage, reconstruction) stay exempt.
+function checkBlueprint(
+  story: BranchingStory,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const byKey = new Map<string, { timing: ChoiceCommitment["timing"]; heed: ChoiceCommitment["heed"] }[]>();
+  for (const p of story.passages) {
+    for (const c of p?.choices ?? []) {
+      if (c?.commitment == null) continue;
+      const key = typeof c.commitment.key === "string" ? c.commitment.key.trim() : "";
+      const list = byKey.get(key) ?? [];
+      list.push({ timing: c.commitment.timing, heed: c.commitment.heed });
+      byKey.set(key, list);
+    }
+  }
+  if (byKey.size === 0) return;
+
+  const reported = new Set<string>();
+  const fail = (message: string) => {
+    if (reported.has(message)) return;
+    reported.add(message);
+    err("blueprint", message);
+  };
+
+  // Slot 9: endings carry no commitment, timing, or heed, and cover all three states.
+  for (const p of story.passages) {
+    if (!p?.id || p.ending !== true) continue;
+    if ((p.choices ?? []).some((c) => c?.commitment != null)) {
+      fail(`${p.id}: ending passage must not carry commitment, timing, or heed`);
+    }
+  }
+  for (const lean of ENDING_LEANS) {
+    const count = story.passages.filter((p) => p?.id && isEnding(p) && p.endingState === lean).length;
+    if (count !== 1) fail(`blueprint requires one "${lean}" ending passage, found ${count}`);
+  }
+
+  // Slot 8: exactly one resolveEnding passage, reachable from every commitment branch.
+  const resolves = story.passages.filter((p) => p?.resolveEnding === true);
+  if (resolves.length !== 1) {
+    fail(`blueprint requires one resolveEnding passage, found ${resolves.length}`);
+  } else {
+    const resolve = resolves[0];
+    if (resolve.ending || resolve.endingState || (resolve.choices?.length ?? 0) > 0) {
+      fail(`${resolve.id}: resolveEnding must have no choices and no endingState`);
+    }
+    const canReachResolve = new Set<string>([resolve.id]);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const p of story.passages) {
+        if (!p?.id || canReachResolve.has(p.id)) continue;
+        for (const c of p.choices ?? []) {
+          if (typeof c?.next === "string" && byId.has(c.next) && canReachResolve.has(c.next)) {
+            canReachResolve.add(p.id);
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+    if (byId.has(story.start) && !canReachResolve.has(story.start)) {
+      fail(`${resolve.id}: resolveEnding is not reachable from start`);
+    }
+    for (const p of story.passages) {
+      if (!p?.id) continue;
+      for (const c of p.choices ?? []) {
+        if (c?.commitment == null) continue;
+        if (typeof c.next !== "string" || !byId.has(c.next) || !canReachResolve.has(c.next)) {
+          fail(`${p.id}: commitment branch "${c?.next ?? ""}" cannot reach resolveEnding`);
+        }
+      }
+    }
+  }
+
+  // Slot 3: story.item exists (and a "take" exists before the fuse, checked below).
+  const itemId = typeof story.item?.id === "string" ? story.item.id.trim() : "";
+  const itemName = typeof story.item?.name === "string" ? story.item.name.trim() : "";
+  if (!itemId || !itemName) {
+    fail("blueprint requires story.item with non-empty id and name");
+  }
+
+  // Slots 2, 5, 7: classify the three commitment keys.
+  const slotByKey = new Map<string, CommitmentSlot>();
+  const earlyKeys: string[] = [];
+  const fuseKeys: string[] = [];
+  const climaxKeys: string[] = [];
+  for (const [key, opts] of byKey.entries()) {
+    if (!key) continue;
+    const anyTiming = opts.some((o) => o.timing != null);
+    const anyHeed = opts.some((o) => o.heed != null);
+    if (!anyTiming && !anyHeed) {
+      earlyKeys.push(key);
+      slotByKey.set(key, "early");
+    } else if (anyTiming && !anyHeed) {
+      fuseKeys.push(key);
+      slotByKey.set(key, "fuse");
+    } else if (anyHeed && !anyTiming) {
+      climaxKeys.push(key);
+      slotByKey.set(key, "climax");
+    } else {
+      fail(`${key}: commitment key must not mix timing and heed`);
+    }
+  }
+  if (byKey.size !== 3 || earlyKeys.length !== 1 || fuseKeys.length !== 1 || climaxKeys.length !== 1) {
+    fail("blueprint requires three commitments: early (no timing, no heed), fuse (timing, no heed), and climax (heed, no timing)");
+  }
+
+  if (!byId.has(story.start)) return;
+
+  const passageSlot = (p: BranchingPassage): CommitmentSlot | null => {
+    for (const c of p.choices ?? []) {
+      if (c?.commitment == null) continue;
+      const key = typeof c.commitment.key === "string" ? c.commitment.key.trim() : "";
+      return slotByKey.get(key) ?? null;
+    }
+    return null;
+  };
+
+  // Walk from start tracking commitment order, companion before early, and item take before fuse.
+  const seen = new Set<string>();
+  const queue: { id: string; stage: BlueprintStage; hasCompanion: boolean; depth: number }[] = [
+    { id: story.start, stage: 0, hasCompanion: false, depth: 0 },
+  ];
+  const stagesAt = new Map<string, Set<BlueprintStage>>();
+  const climaxIds = new Set<string>();
+  let visitedEarly = false;
+  let visitedFuse = false;
+  let visitedClimax = false;
+  let anyCompanionBeforeEarly = false;
+  let hasTakeBeforeFuse = false;
+
+  while (queue.length) {
+    const { id, stage, hasCompanion, depth } = queue.shift()!;
+    const cappedDepth = Math.min(depth, 3);
+    const mark = `${id}:${stage}:${hasCompanion ? 1 : 0}:${cappedDepth}`;
+    if (seen.has(mark)) continue;
+    seen.add(mark);
+
+    const p = byId.get(id);
+    if (!p) continue;
+    const slot = passageSlot(p);
+
+    const stages = stagesAt.get(id) ?? new Set<BlueprintStage>();
+    stages.add(stage);
+    stagesAt.set(id, stages);
+
+    let nextCompanion = hasCompanion;
+    if (p.companion != null) {
+      const cName = typeof p.companion.name === "string" ? p.companion.name.trim() : "";
+      const cRole = typeof p.companion.role === "string" ? p.companion.role.trim() : "";
+      if (!cName || !cRole) {
+        fail(`${p.id}: companion must set non-empty name and role`);
+      } else if (stage !== 0 || slot !== null) {
+        fail(`${p.id}: companion must be set on a passage before the early commitment`);
+      } else if (depth > 2) {
+        fail(`${p.id}: companion must be set by the third passage`);
+      } else {
+        nextCompanion = true;
+        anyCompanionBeforeEarly = true;
+      }
+    }
+
+    if ((stage === 0 || stage === 1) && slot !== "fuse" && slot !== "climax") {
+      if ((p.choices ?? []).some((c) => c?.itemAction === "take")) {
+        hasTakeBeforeFuse = true;
+      }
+    }
+
+    let nextStage: BlueprintStage = stage;
+    if (slot === "early") {
+      visitedEarly = true;
+      if (stage !== 0) {
+        fail(`${p.id}: early commitment must appear before fuse and climax`);
+      }
+      if (!nextCompanion) {
+        fail(`${p.id}: companion must be set on a passage before the early commitment`);
+      }
+      nextStage = 1;
+    } else if (slot === "fuse") {
+      visitedFuse = true;
+      if (stage === 0) {
+        fail(`${p.id}: fuse commitment appears before the early commitment`);
+      } else if (stage !== 1) {
+        fail(`${p.id}: fuse commitment must appear after early and before climax`);
+      }
+      nextStage = 2;
+    } else if (slot === "climax") {
+      visitedClimax = true;
+      climaxIds.add(p.id);
+      if (stage < 2) {
+        fail(`${p.id}: climax commitment appears before the fuse`);
+      } else if (stage !== 2) {
+        fail(`${p.id}: climax commitment must appear last`);
+      }
+      nextStage = 3;
+    } else if (p.resolveEnding === true) {
+      if (stage !== 3) {
+        fail(`${p.id}: resolveEnding reached before all three commitments`);
+      }
+      continue;
+    } else if (isEnding(p)) {
+      fail(`${p.id}: branch reaches an ending directly instead of resolveEnding`);
+      continue;
+    }
+
+    for (const c of p.choices ?? []) {
+      if (typeof c?.next === "string" && byId.has(c.next)) {
+        queue.push({ id: c.next, stage: nextStage, hasCompanion: nextCompanion, depth: cappedDepth + 1 });
+      }
+    }
+  }
+
+  if (earlyKeys.length === 1 && fuseKeys.length === 1 && climaxKeys.length === 1) {
+    if (!visitedEarly || !visitedFuse || !visitedClimax) {
+      fail("all three commitments (early, fuse, climax) must be reachable in order from start");
+    }
+  }
+  if (!anyCompanionBeforeEarly) {
+    fail("companion must be set on a passage before the early commitment");
+  }
+  if (!hasTakeBeforeFuse) {
+    fail('at least one choice before the fuse must set itemAction "take"');
+  }
+
+  // Slot 6: texWarning is on the passage leading into the climax commitment, not earlier and not after.
+  const warnings = story.passages.filter((p) => typeof p?.texWarning === "string" && p.texWarning.trim());
+  if (warnings.length !== 1) {
+    fail(`blueprint requires one texWarning passage, found ${warnings.length}`);
+  } else if (climaxIds.size > 0) {
+    const w = warnings[0];
+    const wStages = stagesAt.get(w.id);
+    const onClimax = climaxIds.size === 1 && climaxIds.has(w.id) && !!wStages && wStages.size === 1 && wStages.has(2);
+    const choices = w.choices ?? [];
+    const leadsDirectlyToClimax =
+      passageSlot(w) === null &&
+      !!wStages &&
+      wStages.size === 1 &&
+      wStages.has(2) &&
+      choices.length > 0 &&
+      choices.every((c) => typeof c?.next === "string" && climaxIds.has(c.next));
+
+    let coversAllPathsToClimax = false;
+    if (leadsDirectlyToClimax) {
+      const seenWithoutW = new Set<string>();
+      const open = [story.start];
+      let bypassed = false;
+      while (open.length) {
+        const cur = open.shift()!;
+        if (cur === w.id || seenWithoutW.has(cur)) continue;
+        seenWithoutW.add(cur);
+        if (climaxIds.has(cur)) {
+          bypassed = true;
+          break;
+        }
+        for (const c of byId.get(cur)?.choices ?? []) {
+          if (typeof c?.next === "string" && byId.has(c.next)) open.push(c.next);
+        }
+      }
+      coversAllPathsToClimax = !bypassed;
+    }
+
+    if (!onClimax && !(leadsDirectlyToClimax && coversAllPathsToClimax)) {
+      const isAfter =
+        w.resolveEnding === true ||
+        isEnding(w) ||
+        (!!wStages && [...wStages].some((st) => st >= 3));
+      fail(
+        isAfter
+          ? `${w.id}: texWarning appears after the climax commitment`
+          : `${w.id}: texWarning must be on the passage leading into the climax commitment, not earlier`,
+      );
     }
   }
 }

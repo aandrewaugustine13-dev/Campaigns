@@ -397,8 +397,8 @@ describe("branching player — plays all three real generated stories", () => {
 describe("branching story — commitment graph", () => {
   it("sibling commitment choices that share next fail validation", () => {
     const story = cloneStory(commitmentStory);
-    const start = story.passages.find((p) => p.id === "start")!;
-    start.choices![1].next = start.choices![0].next;
+    const gate = story.passages.find((p) => p.id === "gate")!;
+    gate.choices![1].next = gate.choices![0].next;
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "commitment" && /share next/.test(f.message))).toBe(true);
@@ -456,9 +456,9 @@ describe("branching story — commitment graph", () => {
 
   it("two different keys both using timing fail validation", () => {
     const story = cloneStory(commitmentStory);
-    const start = story.passages.find((p) => p.id === "start")!;
-    start.choices![0].commitment!.timing = "made-it";
-    start.choices![1].commitment!.timing = "missed-it";
+    const gate = story.passages.find((p) => p.id === "gate")!;
+    gate.choices![0].commitment!.timing = "made-it";
+    gate.choices![1].commitment!.timing = "missed-it";
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "timing" && /found 2/.test(f.message))).toBe(true);
@@ -466,8 +466,8 @@ describe("branching story — commitment graph", () => {
 
   it("a non-fuse commitment that sets timing fails validation", () => {
     const story = cloneStory(commitmentStory);
-    const start = story.passages.find((p) => p.id === "start")!;
-    start.choices![0].commitment!.timing = "made-it";
+    const gate = story.passages.find((p) => p.id === "gate")!;
+    gate.choices![0].commitment!.timing = "made-it";
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "timing" && /must not set timing/.test(f.message))).toBe(true);
@@ -478,7 +478,45 @@ describe("branching story — commitment graph", () => {
     const v = validateStory(story);
     expect(v.findings.some((f) => f.code === "timing")).toBe(false);
     expect(v.findings.some((f) => f.code === "heed")).toBe(false);
+    expect(v.findings.some((f) => f.code === "item")).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
+  });
+
+  it("a story with one item, one take, one requiresItem, and a no-take path passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(commitmentStory.item).toEqual({ id: "pass", name: "pass" });
+    const choices = commitmentStory.passages.flatMap((p) => p.choices ?? []);
+    expect(choices.filter((c) => c.itemAction === "take")).toHaveLength(1);
+    expect(choices.filter((c) => c.requiresItem === true)).toHaveLength(1);
+  });
+
+  it("requiresItem with no item fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    delete story.item;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "item" && /no item/.test(f.message))).toBe(true);
+  });
+
+  it("a passage whose every choice requires the item fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    for (const c of climax.choices ?? []) c.requiresItem = true;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "item" && /every choice requires the item/.test(f.message))).toBe(true);
+  });
+
+  it("a requiresItem with no take anywhere fails validation", () => {
+    const story = cloneStory(commitmentStory);
+    for (const p of story.passages) {
+      for (const c of p.choices ?? []) delete c.itemAction;
+    }
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "item" && /take/.test(f.message))).toBe(true);
   });
 
   it("a story with one texWarning and both heed values passes", () => {
@@ -519,6 +557,123 @@ describe("branching story — commitment graph", () => {
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "heed" && /ignored/.test(f.message))).toBe(true);
   });
+
+  it("a story that hits every blueprint slot in order passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
+  });
+
+  it("texWarning on a dedicated passage immediately before climax also passes", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    const warningText = climax.texWarning!;
+    delete climax.texWarning;
+    for (const id of ["c2", "d2"]) {
+      for (const c of story.passages.find((p) => p.id === id)!.choices ?? []) c.next = "pre-climax";
+    }
+    story.passages.splice(
+      story.passages.findIndex((p) => p.id === "climax"),
+      0,
+      {
+        id: "pre-climax",
+        text: "Crowds gather at the mouth of the square.",
+        texWarning: warningText,
+        choices: [
+          { text: "Step onto the stones", next: "climax", cowboy: "Here it comes. Keep your eyes up." },
+          { text: "Follow the wall in", next: "climax", cowboy: "Wall leads right into it. Here we go." },
+        ],
+      },
+    );
+    const v = validateStory(story);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
+  });
+
+  it("fuse before the early commitment fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    const gate = story.passages.find((p) => p.id === "gate")!;
+    const mid = story.passages.find((p) => p.id === "mid")!;
+    gate.choices![0].commitment!.timing = "missed-it";
+    gate.choices![1].commitment!.timing = "made-it";
+    delete mid.choices![0].commitment!.timing;
+    delete mid.choices![1].commitment!.timing;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /fuse/i.test(f.message))).toBe(true);
+  });
+
+  it("companion missing before the early commitment fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    delete story.passages.find((p) => p.id === "start")!.companion;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /companion/i.test(f.message))).toBe(true);
+  });
+
+  it("texWarning after the climax fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    const after = story.passages.find((p) => p.id === "e1")!;
+    after.texWarning = climax.texWarning;
+    delete climax.texWarning;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /texWarning.*after/i.test(f.message))).toBe(true);
+  });
+
+  it("texWarning earlier than the climax fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    const earlier = story.passages.find((p) => p.id === "spine")!;
+    earlier.texWarning = climax.texWarning;
+    delete climax.texWarning;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /texWarning.*not earlier/i.test(f.message))).toBe(true);
+  });
+
+  it("missing item fails blueprint validation even without requiresItem", () => {
+    const story = cloneStory(commitmentStory);
+    delete story.item;
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    climax.choices = climax.choices!.filter((c) => !c.requiresItem);
+    for (const p of story.passages) {
+      for (const c of p.choices ?? []) delete c.itemAction;
+    }
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /item/i.test(f.message))).toBe(true);
+  });
+
+  it("item take only after the fuse fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    delete story.passages.find((p) => p.id === "spine")!.choices![1].itemAction;
+    story.passages.find((p) => p.id === "c1")!.choices![0].itemAction = "take";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /before the fuse/i.test(f.message))).toBe(true);
+  });
+
+  it("missing resolveEnding fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    const resolve = story.passages.find((p) => p.id === "resolve")!;
+    delete resolve.resolveEnding;
+    resolve.ending = true;
+    resolve.endingState = "indifferent";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /resolveEnding/.test(f.message))).toBe(true);
+  });
+
+  it("a commitment branch that cannot reach resolveEnding fails blueprint validation", () => {
+    const story = cloneStory(commitmentStory);
+    const g2 = story.passages.find((p) => p.id === "g2")!;
+    for (const c of g2.choices ?? []) c.next = "end-indifferent";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "blueprint" && /cannot reach resolveEnding/.test(f.message))).toBe(true);
+  });
 });
 
 describe("branching player — commitment tally, echoes, and choice labels", () => {
@@ -533,17 +688,21 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
   }
 
   it("choice button labels never contain broken, indifferent, or triumphant", () => {
-    const { container } = render(<BranchingPlayer story={commitmentStory} />);
-    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) expect(label.toLowerCase()).not.toMatch(/broken|indifferent|triumphant/);
   });
 
   it("choice button labels never contain made-it or missed-it", () => {
-    const story = cloneStory(commitmentStory);
-    story.start = "mid";
-    const { container } = render(<BranchingPlayer story={story} />);
-    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
+    clickChoice(utils, "Go on toward the square");
+    const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) expect(label.toLowerCase()).not.toMatch(/made-it|missed-it/);
     for (const p of commitmentStory.passages) {
@@ -552,14 +711,20 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
   });
 
   it("choice button labels never contain took or ignored", () => {
-    const story = cloneStory(commitmentStory);
-    story.start = "climax";
-    const { container } = render(<BranchingPlayer story={story} />);
-    const warning = container.querySelector("[data-slot='tex-warning']");
-    const choice = container.querySelector("[data-slot='choice']");
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
+    clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Duck in before the doors shut");
+    clickChoice(utils, "Keep walking");
+    clickChoice(utils, "Enter the square");
+    const warning = utils.container.querySelector("[data-slot='tex-warning']");
+    const choice = utils.container.querySelector("[data-slot='choice']");
     expect(warning?.textContent).toContain("Don't stand in the middle when they call for the lamp.");
     expect(warning && choice && (warning.compareDocumentPosition(choice) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
-    const labels = [...container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
+    const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) expect(label.toLowerCase()).not.toMatch(/\btook\b|\bignored\b/);
     for (const p of commitmentStory.passages) {
@@ -567,18 +732,54 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     }
   });
 
+  it("a playthrough that never takes the item never sees the requiresItem button", () => {
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
+    clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Duck in before the doors shut");
+    clickChoice(utils, "Keep walking");
+    clickChoice(utils, "Enter the square");
+    const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(true);
+    expect(labels.some((l) => l.includes("Answer with the pass"))).toBe(false);
+  });
+
+  it("a playthrough that takes the item sees the requiresItem button", () => {
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
+    clickChoice(utils, "Pick up the pass");
+    clickChoice(utils, "Duck in before the doors shut");
+    clickChoice(utils, "Keep walking");
+    clickChoice(utils, "Enter the square");
+    const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(labels.some((l) => l.includes("Answer with the pass"))).toBe(true);
+    expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(true);
+  });
+
   it("an unanswered question still renders its story choices", () => {
-    const { container, getAllByRole } = render(<BranchingPlayer story={commitmentStory} />);
-    expect(container.textContent).toContain("Who holds the lamp at the gate?");
-    expect(container.textContent).not.toContain("Answer the question above to continue");
-    const choice = getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("Leave Mara at the gate")) as HTMLButtonElement;
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
+    expect(utils.container.textContent).toContain("Who holds the lamp at the gate?");
+    expect(utils.container.textContent).not.toContain("Answer the question above to continue");
+    const choice = utils.getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("Go on toward the square")) as HTMLButtonElement;
     expect(choice.disabled).toBe(false);
   });
 
   it("two broken and a later triumphant jumps to the triumphant ending and lists the echoes", () => {
     const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
     clickChoice(utils, "Duck in before the doors shut");
     clickChoice(utils, "Keep walking");
@@ -602,8 +803,13 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
   });
 
   it("a tie with no later winner jumps to the indifferent ending", () => {
-    const story = cloneStory(commitmentStory);
-    story.start = "resolve";
+    const story: BranchingStory = {
+      title: "Resolve Only",
+      protagonist: "Ned",
+      companion: { name: "Mara", role: "sister" },
+      start: "resolve",
+      passages: commitmentStory.passages.filter((p) => p.resolveEnding === true || p.ending === true),
+    };
     const { container } = render(<BranchingPlayer story={story} />);
     expect(container.textContent).toContain("You cross the square and let the day go.");
     expect(container.textContent).not.toContain("What you carry");

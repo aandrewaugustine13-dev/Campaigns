@@ -17,6 +17,7 @@ import {
   tallyCommitmentLean,
   leansFromHistory,
   commitmentEchoes,
+  holdsItem,
   type BranchingStory,
   type ChoiceStep,
   type PlayResult,
@@ -518,6 +519,7 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
   if (!playable || !current) return <Unplayable onBack={onBack} era={era} />;
 
   const ended = isEnding(current);
+  const holding = holdsItem(story, history);
   const isResolve = current.resolveEnding === true;
   const carry = ended ? commitmentEchoes(story, history) : [];
 
@@ -1072,7 +1074,7 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               </div>
             )}
             <div className={`space-y-3 pt-1 transition-all duration-200 ease-out ${isAdvancing ? 'opacity-70 pointer-events-none' : ''} ${!hasFigureQuestion ? 'border border-[var(--player-divider-muted)] rounded-[var(--player-card-radius)] p-2 bg-[var(--player-bg-card-muted)]' : ''}`}>
-              {(current.choices ?? []).map((c, i) => {
+              {(current.choices ?? []).map((c, i) => ({ c, i })).filter(({ c }) => !(c.requiresItem && !holding)).map(({ c, i }) => {
               const isSelected = selectedChoiceIndex === i;
 
               return (
