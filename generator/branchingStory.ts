@@ -22,6 +22,29 @@ export type CommitmentHeed = "took" | "ignored";
 /** What this choice does to the one carried object. Omit means it stays as it is. */
 export type ItemAction = "take" | "give" | "lose";
 
+export type MeterKey = "a" | "b";
+
+export interface StoryMeter {
+  id: string;
+  name: string;
+  start: number;
+}
+
+export interface StoryMeters {
+  a: StoryMeter;
+  b: StoryMeter;
+}
+
+export interface ChoiceMeterCost {
+  meter: MeterKey;
+  amount: number;
+}
+
+export interface ChoiceMeterRequirement {
+  meter: MeterKey;
+  atLeast: number;
+}
+
 /** A load-bearing dilemma. Sibling options at the same moment share `key`
  * and must lean different ways. `echo` is one second-person sentence the
  * player shows verbatim — what this choice cost or kept, with no moral.
@@ -53,6 +76,10 @@ export interface BranchingChoice {
   itemAction?: ItemAction;
   /** true: offered only while holding story.item. false: offered only while NOT holding it. */
   requiresItem?: boolean;
+  /** Allowed only on a load-bearing choice. Subtracts 1 or 2 from meter "a" or "b" (clamped at 0). */
+  cost?: ChoiceMeterCost;
+  /** Allowed only on a load-bearing choice. Hidden unless meter "a" or "b" is >= atLeast (1 or 2). */
+  requires?: ChoiceMeterRequirement;
 }
 
 /** A multiple-choice "sage-style" question triggered at a major historical figure encounter or turning point.
@@ -122,6 +149,8 @@ export interface BranchingStory {
   /** The one object a choice can take, give, or lose. At most one.
    * Legacy cartridges omit it. id is a short slug; name is what the prose calls it. */
   item?: { id: string; name: string };
+  /** Two story-named resource meters (start 2, 3, or 4). Legacy cartridges omit this. */
+  meters?: StoryMeters;
   /** The id of the first passage. */
   start: string;
   passages: BranchingPassage[];
@@ -315,6 +344,66 @@ export function holdsItem(story: BranchingStory, history: ChoiceStep[]): boolean
   return holds;
 }
 
+/** Current { a, b } meter values from choice history, clamped at 0.
+ * Stories without a `meters` field have no resource state and return null. */
+export function meterState(
+  story: BranchingStory,
+  history: ChoiceStep[],
+): { a: number; b: number } | null {
+  if (!story.meters) return null;
+  const byId = passageMap(story);
+  const state = {
+    a: story.meters.a.start,
+    b: story.meters.b.start,
+  };
+  for (const step of history) {
+    const cost = byId.get(step.passageId)?.choices?.[step.choiceIndex]?.cost;
+    if (cost && (cost.meter === "a" || cost.meter === "b") && typeof cost.amount === "number") {
+      state[cost.meter] = Math.max(0, state[cost.meter] - cost.amount);
+    }
+  }
+  return state;
+}
+
+/** Whether a choice is offered given current item holding and meter state.
+ * Applies item gating, meter `requires` and `cost` affordability, and the 0-meter
+ * threshold rule at the fuse (hides "made-it") and climax (hides "took"). */
+export function isChoiceOffered(
+  choice: BranchingChoice,
+  holding: boolean,
+  meters: { a: number; b: number } | null,
+): boolean {
+  if (choice.requiresItem === true && !holding) return false;
+  if (choice.requiresItem === false && holding) return false;
+  if (meters) {
+    if (choice.requires && meters[choice.requires.meter] < choice.requires.atLeast) return false;
+    if (choice.cost && meters[choice.cost.meter] < choice.cost.amount) return false;
+    const depleted = meters.a <= 0 || meters.b <= 0;
+    if (depleted && choice.commitment?.timing === "made-it") return false;
+    if (depleted && choice.commitment?.heed === "took") return false;
+  }
+  return true;
+}
+
+/** Short player label for a choice's meter cost/requirement (e.g. "−1 powder"
+ * or "needs nerve ≥ 2"), without internal field words. */
+export function choiceMeterLabel(
+  story: BranchingStory,
+  choice: BranchingChoice,
+): string | null {
+  if (!story.meters) return null;
+  const parts: string[] = [];
+  if (choice.cost && (choice.cost.meter === "a" || choice.cost.meter === "b")) {
+    const m = story.meters[choice.cost.meter];
+    if (m?.name) parts.push(`−${choice.cost.amount} ${m.name}`);
+  }
+  if (choice.requires && (choice.requires.meter === "a" || choice.requires.meter === "b")) {
+    const m = story.meters[choice.requires.meter];
+    if (m?.name) parts.push(`needs ${m.name} ≥ ${choice.requires.atLeast}`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 // ── Graph validation (robustness against real generator output) ───
 // The generator is a model; it WILL eventually emit a broken graph. validateStory
 // is the reusable detector the player relies on to degrade gracefully (clear
@@ -326,7 +415,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "diverge-options" | "texture" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint" | "length";
+      | "diverge" | "diverge-options" | "texture" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint" | "length" | "meters";
   message: string;
 }
 
@@ -439,6 +528,7 @@ export function validateStory(data: unknown): StoryValidation {
   checkDivergeOptions(s, byId, err);
   checkTextureChoices(s, byId, err);
   checkLength(s, err);
+  checkMeters(s, byId, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
@@ -1411,5 +1501,195 @@ function checkLength(
       "length",
       `story has ${story.passages.length} passages; max is ${cap} for ${isDepth ? "depth" : "span"}`,
     );
+  }
+}
+
+function isMeterKey(v: unknown): v is MeterKey {
+  return v === "a" || v === "b";
+}
+
+// Validates optional story-named meters on commitment stories. Stories without
+// a `meters` field (including legacy 1812, suffrage, reconstruction) skip this
+// check unless a choice mistakenly sets `cost` or `requires`.
+function checkMeters(
+  story: BranchingStory,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const anyChoiceUsesMeters = story.passages.some((p) =>
+    (p?.choices ?? []).some((c) => c?.cost != null || c?.requires != null),
+  );
+  if (story.meters == null) {
+    if (anyChoiceUsesMeters) {
+      err("meters", "a choice sets cost or requires, but story.meters is not defined");
+    }
+    return;
+  }
+
+  const hasCommitments = story.passages.some((p) =>
+    (p?.choices ?? []).some((c) => c?.commitment != null),
+  );
+  if (!hasCommitments) return;
+
+  if (typeof story.meters !== "object") {
+    err("meters", "story.meters must be an object with keys a and b");
+    return;
+  }
+
+  const meterKeys = Object.keys(story.meters);
+  if (meterKeys.some((k) => k !== "a" && k !== "b")) {
+    err("meters", "story.meters may only define meters a and b");
+  }
+
+  let validMeters = true;
+  for (const key of ["a", "b"] as const) {
+    const m = (story.meters as unknown as Record<string, unknown>)[key] as StoryMeter | undefined;
+    if (!m || typeof m !== "object") {
+      err("meters", `meters.${key} must be an object with id, name, and start`);
+      validMeters = false;
+      continue;
+    }
+    const extraFields = Object.keys(m).filter((f) => f !== "id" && f !== "name" && f !== "start");
+    if (extraFields.length > 0) {
+      err("meters", `meters.${key} has unexpected field(s): ${extraFields.join(", ")}`);
+      validMeters = false;
+    }
+    if (typeof m.id !== "string" || !m.id.trim()) {
+      err("meters", `meters.${key}.id must be a non-empty string`);
+      validMeters = false;
+    }
+    if (typeof m.name !== "string" || !m.name.trim()) {
+      err("meters", `meters.${key}.name must be a non-empty string`);
+      validMeters = false;
+    }
+    if (m.start !== 2 && m.start !== 3 && m.start !== 4) {
+      err("meters", `meters.${key}.start must be 2, 3, or 4`);
+      validMeters = false;
+    }
+  }
+
+  let costCount = 0;
+  let requiresCount = 0;
+
+  for (const p of story.passages) {
+    if (!p?.id) continue;
+    const choices = p.choices ?? [];
+    const isItemTakeSplit =
+      choices.some((c) => c?.itemAction === "take") &&
+      choices.some((c) => c && c.itemAction !== "take");
+
+    for (const c of choices) {
+      if (!c) continue;
+      const isLoadBearing = c.commitment != null || isItemTakeSplit;
+      if (c.cost != null) {
+        costCount++;
+        if (!isLoadBearing) {
+          err("meters", `${p.id}: texture choice "${c.text}" must not set cost`);
+        }
+        const costFields = typeof c.cost === "object" ? Object.keys(c.cost) : [];
+        if (
+          typeof c.cost !== "object" ||
+          !isMeterKey(c.cost.meter) ||
+          (c.cost.amount !== 1 && c.cost.amount !== 2) ||
+          costFields.some((f) => f !== "meter" && f !== "amount")
+        ) {
+          err("meters", `${p.id}: cost must set meter ("a" | "b") and amount (1 | 2)`);
+        }
+      }
+      if (c.requires != null) {
+        requiresCount++;
+        if (!isLoadBearing) {
+          err("meters", `${p.id}: texture choice "${c.text}" must not set requires`);
+        }
+        const reqFields = typeof c.requires === "object" ? Object.keys(c.requires) : [];
+        if (
+          typeof c.requires !== "object" ||
+          !isMeterKey(c.requires.meter) ||
+          (c.requires.atLeast !== 1 && c.requires.atLeast !== 2) ||
+          reqFields.some((f) => f !== "meter" && f !== "atLeast")
+        ) {
+          err("meters", `${p.id}: requires must set meter ("a" | "b") and atLeast (1 | 2)`);
+        }
+      }
+    }
+  }
+
+  if (costCount < 1) {
+    err("meters", "at least one load-bearing choice must set cost");
+  }
+  if (requiresCount < 1) {
+    err("meters", "at least one load-bearing choice must set requires");
+  }
+
+  if (!validMeters || !byId.has(story.start)) return;
+
+  const startMeters = { a: story.meters.a.start, b: story.meters.b.start };
+
+  // A path that never spends must still reach resolveEnding.
+  const freeSeen = new Set<string>();
+  const freeQueue: { id: string; holding: boolean }[] = [{ id: story.start, holding: false }];
+  let freeReachedResolve = false;
+  while (freeQueue.length) {
+    const { id, holding } = freeQueue.shift()!;
+    const mark = `${id}:${holding ? 1 : 0}`;
+    if (freeSeen.has(mark)) continue;
+    freeSeen.add(mark);
+    const p = byId.get(id);
+    if (!p) continue;
+    if (p.resolveEnding === true) {
+      freeReachedResolve = true;
+      break;
+    }
+    for (const c of p.choices ?? []) {
+      if (!c || c.cost != null) continue;
+      if (!isChoiceOffered(c, holding, startMeters)) continue;
+      let nextHolding = holding;
+      if (c.itemAction === "take") nextHolding = true;
+      else if (c.itemAction === "give" || c.itemAction === "lose") nextHolding = false;
+      if (typeof c.next === "string" && byId.has(c.next)) {
+        freeQueue.push({ id: c.next, holding: nextHolding });
+      }
+    }
+  }
+  if (!freeReachedResolve) {
+    err("meters", "a path that never spends must still reach resolveEnding");
+  }
+
+  // Every reachable (passage, holding, a, b) state on a non-terminal passage
+  // must offer at least one legal choice so a depleted meter never strands the player.
+  const stateSeen = new Set<string>();
+  const stateQueue: { id: string; holding: boolean; a: number; b: number }[] = [
+    { id: story.start, holding: false, a: startMeters.a, b: startMeters.b },
+  ];
+  const strandedReported = new Set<string>();
+  while (stateQueue.length) {
+    const { id, holding, a, b } = stateQueue.shift()!;
+    const mark = `${id}:${holding ? 1 : 0}:${a}:${b}`;
+    if (stateSeen.has(mark)) continue;
+    stateSeen.add(mark);
+    const p = byId.get(id);
+    if (!p || p.resolveEnding === true || isEnding(p)) continue;
+    const offered = (p.choices ?? []).filter((c) => c && isChoiceOffered(c, holding, { a, b }));
+    if (offered.length === 0) {
+      if (!strandedReported.has(p.id)) {
+        strandedReported.add(p.id);
+        err("meters", `${p.id}: reachable meter state (${a}, ${b}) leaves zero legal choices`);
+      }
+      continue;
+    }
+    for (const c of offered) {
+      let nextHolding = holding;
+      if (c.itemAction === "take") nextHolding = true;
+      else if (c.itemAction === "give" || c.itemAction === "lose") nextHolding = false;
+      let nextA = a;
+      let nextB = b;
+      if (c.cost && isMeterKey(c.cost.meter) && typeof c.cost.amount === "number") {
+        if (c.cost.meter === "a") nextA = Math.max(0, nextA - c.cost.amount);
+        else nextB = Math.max(0, nextB - c.cost.amount);
+      }
+      if (typeof c.next === "string" && byId.has(c.next)) {
+        stateQueue.push({ id: c.next, holding: nextHolding, a: nextA, b: nextB });
+      }
+    }
   }
 }

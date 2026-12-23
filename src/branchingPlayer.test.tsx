@@ -479,6 +479,7 @@ describe("branching story — commitment graph", () => {
     expect(v.findings.some((f) => f.code === "diverge-options")).toBe(false);
     expect(v.findings.some((f) => f.code === "texture")).toBe(false);
     expect(v.findings.some((f) => f.code === "length")).toBe(false);
+    expect(v.findings.some((f) => f.code === "meters")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
   });
 
@@ -849,6 +850,52 @@ describe("branching story — commitment graph", () => {
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "length" && /18/.test(f.message))).toBe(true);
   });
+
+  it("a story with two meters, one cost, one requires, and a no-spend path passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(commitmentStory.meters).toEqual({
+      a: { id: "oil", name: "oil", start: 2 },
+      b: { id: "nerve", name: "nerve", start: 2 },
+    });
+    const choices = commitmentStory.passages.flatMap((p) => p.choices ?? []);
+    expect(choices.filter((c) => c.cost != null)).toHaveLength(1);
+    expect(choices.filter((c) => c.requires != null)).toHaveLength(1);
+  });
+
+  it("a texture choice with a cost fails", () => {
+    const story = cloneStory(commitmentStory);
+    story.passages.find((p) => p.id === "start")!.choices![0].cost = { meter: "a", amount: 1 };
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "meters" && /texture/i.test(f.message))).toBe(true);
+  });
+
+  it("a texture choice with a requires fails", () => {
+    const story = cloneStory(commitmentStory);
+    story.passages.find((p) => p.id === "a1")!.choices![0].requires = { meter: "b", atLeast: 1 };
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "meters" && /texture/i.test(f.message))).toBe(true);
+  });
+
+  it("a story with no meters field still validates, including 1812", () => {
+    const withoutMeters = cloneStory(commitmentStory);
+    delete withoutMeters.meters;
+    for (const p of withoutMeters.passages) {
+      for (const c of p.choices ?? []) {
+        delete c.cost;
+        delete c.requires;
+      }
+    }
+    const v1 = validateStory(withoutMeters);
+    expect(v1.playable, JSON.stringify(v1.findings)).toBe(true);
+    expect(v1.findings.some((f) => f.code === "meters")).toBe(false);
+
+    const v1812 = validateStory(REAL_STORIES["1812"]);
+    expect(v1812.findings.some((f) => f.code === "meters")).toBe(false);
+    expect(canPlayStory(REAL_STORIES["1812"], v1812)).toBe(true);
+  });
 });
 
 describe("branching player — commitment tally, echoes, and choice labels", () => {
@@ -984,5 +1031,122 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const { container } = render(<BranchingPlayer story={story} />);
     expect(container.textContent).toContain("You cross the square and let the day go.");
     expect(container.textContent).not.toContain("What you carry");
+  });
+
+  it("a playthrough that spends meter a to 0 before the fuse does not see the made-it button", () => {
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    const bar0 = utils.container.querySelector("[data-slot='resource-bar']");
+    expect(bar0?.textContent).toContain("oil");
+    expect(bar0?.textContent).toContain("nerve");
+    expect(bar0?.textContent?.toLowerCase()).not.toMatch(/\bcost\b|\brequires\b|\bmeters\b/);
+
+    clickChoice(utils, "Try the gate latch");
+    // "Take Mara with you" carries cost { meter: "a", amount: 2 }, rendered as "−2 oil".
+    const gateLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(gateLabels.some((l) => l.includes("−2 oil"))).toBe(true);
+    expect(gateLabels.every((l) => !/\bcost\b|\brequires\b|\bmeters\b/i.test(l))).toBe(true);
+
+    const takeMara = utils.getAllByRole("button").find((b) => (b.textContent ?? "").includes("Take Mara with you"))!;
+    fireEvent.click(takeMara);
+    act(() => { vi.advanceTimersByTime(250); });
+
+    // Meter a ("oil") is now 0.
+    expect(utils.container.querySelector("[data-slot='resource-bar']")?.textContent).toContain("oil0");
+
+    clickChoice(utils, "Ask Mara to shield the flame");
+    clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
+
+    // At the fuse ("mid"), made-it ("Duck in before the doors shut") is hidden; missed-it remains.
+    const fuseLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(fuseLabels.some((l) => l.includes("Duck in before the doors shut"))).toBe(false);
+    expect(fuseLabels.some((l) => l.includes("Stay on the dock"))).toBe(true);
+
+    // Continue to climax: with meter a still 0, took options are hidden and ignored remains.
+    clickChoice(utils, "Stay on the dock");
+    clickChoice(utils, "Follow the river wall");
+    const climaxLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(climaxLabels.some((l) => l.includes("Stand at the edge"))).toBe(false);
+    expect(climaxLabels.some((l) => l.includes("Answer with the pass"))).toBe(false);
+    expect(climaxLabels.some((l) => l.includes("Step into the middle"))).toBe(true);
+  });
+
+  it("a playthrough that never spends sees every load-bearing button that has no requires", () => {
+    const utils = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(utils, "Try the gate latch");
+
+    // Early commitment: both options visible (no requires on either).
+    const earlyLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(earlyLabels.some((l) => l.includes("Leave Mara at the gate"))).toBe(true);
+    expect(earlyLabels.some((l) => l.includes("Take Mara with you"))).toBe(true);
+
+    clickChoice(utils, "Leave Mara at the gate");
+    clickChoice(utils, "Feel along the fence");
+
+    // Item split: both options visible.
+    const itemLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(itemLabels.some((l) => l.includes("Go on toward the square"))).toBe(true);
+    expect(itemLabels.some((l) => l.includes("Pick up the pass"))).toBe(true);
+
+    clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
+
+    // Fuse: both made-it and missed-it visible when meters are untouched.
+    const fuseLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(fuseLabels.some((l) => l.includes("Duck in before the doors shut"))).toBe(true);
+    expect(fuseLabels.some((l) => l.includes("Stay on the dock"))).toBe(true);
+
+    clickChoice(utils, "Duck in before the doors shut");
+    clickChoice(utils, "Step off at the square landing");
+
+    // Climax (without item): both non-requires buttons visible.
+    const climaxLabels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(climaxLabels.some((l) => l.includes("Stand at the edge"))).toBe(true);
+    expect(climaxLabels.some((l) => l.includes("Step into the middle"))).toBe(true);
+  });
+
+  it("hides a choice whose requires is not met, and shows 'needs <name> ≥ <n>' without internal words when met", () => {
+    // 1. When met (holding pass, nerve = 2 >= 2): shows "needs nerve ≥ 2"
+    const met = render(<BranchingPlayer story={commitmentStory} />);
+    clickChoice(met, "Try the gate latch");
+    clickChoice(met, "Leave Mara at the gate");
+    clickChoice(met, "Feel along the fence");
+    clickChoice(met, "Pick up the pass");
+    clickChoice(met, "Pat the folded pass");
+    clickChoice(met, "Duck in before the doors shut");
+    clickChoice(met, "Step off at the square landing");
+    const metLabels = [...met.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(metLabels.some((l) => l.includes("Answer with the pass") && l.includes("needs nerve ≥ 2"))).toBe(true);
+    expect(metLabels.every((l) => !/\bcost\b|\brequires\b|\bmeters\b/i.test(l))).toBe(true);
+    met.unmount();
+    cleanup();
+
+    // 2. When not met: taking the pass spends 1 nerve (nerve = 1 < 2, still > 0 so the
+    // threshold rule does not fire). Leaving the pass stays free, so a no-spend path remains.
+    const unmetStory = cloneStory(commitmentStory);
+    unmetStory.passages.find((p) => p.id === "spine")!.choices!.find((c) => c.itemAction === "take")!.cost = { meter: "b", amount: 1 };
+    const unmetValidation = validateStory(unmetStory);
+    expect(unmetValidation.playable, JSON.stringify(unmetValidation.findings)).toBe(true);
+    const unmet = render(<BranchingPlayer story={unmetStory} />);
+    const pick = (text: string) => {
+      const btn = unmet.getAllByRole("button").find((b) => (b.textContent ?? "").includes(text))!;
+      fireEvent.click(btn);
+      act(() => { vi.advanceTimersByTime(250); });
+    };
+    pick("Try the gate latch");
+    pick("Leave Mara at the gate");
+    pick("Feel along the fence");
+    pick("Pick up the pass");
+    pick("Pat the folded pass");
+    pick("Duck in before the doors shut");
+    pick("Step off at the square landing");
+    const unmetLabels = [...unmet.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
+    expect(unmetLabels.some((l) => l.includes("Answer with the pass"))).toBe(false);
+    expect(unmetLabels.some((l) => l.includes("Step into the middle"))).toBe(true);
+  });
+
+  it("stories without meters render no resource bar", () => {
+    const { container } = render(<BranchingPlayer story={REAL_STORIES["1812"]} />);
+    expect(container.querySelector("[data-slot='resource-bar']")).toBeNull();
   });
 });

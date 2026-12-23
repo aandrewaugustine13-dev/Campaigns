@@ -3,6 +3,10 @@
   "protagonist": "Ned",
   "companion": { "name": "Mara", "role": "sister who carries the lamp" },
   "item": { "id": "pass", "name": "pass" },
+  "meters": {
+    "a": { "id": "oil", "name": "oil", "start": 2 },
+    "b": { "id": "nerve", "name": "nerve", "start": 2 }
+  },
   "start": "start",
   "passages": [
     {
@@ -16,7 +20,7 @@
     },
     {
       "id": "gate",
-      "text": "The latch gives an inch. One person can slip past before the watch turns back. Mara holds the lamp up to the gap.",
+      "text": "Keeping the lamp lit past the watch burns your remaining oil. The latch gives an inch for one quick slip before the patrol turns back.",
       "choices": [
         {
           "text": "Leave Mara at the gate",
@@ -27,7 +31,8 @@
         {
           "text": "Take Mara with you",
           "next": "b1",
-          "cowboy": "She keeps the lamp. We walk with it.",
+          "cowboy": "She keeps the lamp burning high. Costs the oil, keeps the company.",
+          "cost": { "meter": "a", "amount": 2 },
           "commitment": { "key": "gate", "lean": "triumphant", "echo": "You kept Mara beside you." }
         }
       ]
@@ -114,7 +119,7 @@
     },
     {
       "id": "climax",
-      "text": "The square fills. Someone in the middle calls for the lamp. The pass would let you answer from the guard post; without it you can only crouch at the dark edge.",
+      "text": "Stepping up to the sentry post takes steady nerve and the paper pass. Someone in the middle of the square calls for the lamp.",
       "texWarning": "Don't stand in the middle when they call for the lamp. We can see the step from the edge.",
       "choices": [
         {
@@ -135,6 +140,7 @@
           "next": "g1",
           "cowboy": "Pass is out. Guard waves us aside from the call.",
           "requiresItem": true,
+          "requires": { "meter": "b", "atLeast": 2 },
           "commitment": { "key": "lamp", "lean": "indifferent", "echo": "You left the lamp and stood aside.", "heed": "took" }
         }
       ]

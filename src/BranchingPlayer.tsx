@@ -18,6 +18,9 @@ import {
   leansFromHistory,
   commitmentEchoes,
   holdsItem,
+  meterState,
+  isChoiceOffered,
+  choiceMeterLabel,
   type BranchingStory,
   type ChoiceStep,
   type PlayResult,
@@ -520,6 +523,7 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
 
   const ended = isEnding(current);
   const holding = holdsItem(story, history);
+  const meters = meterState(story, history);
   const isResolve = current.resolveEnding === true;
   const carry = ended ? commitmentEchoes(story, history) : [];
 
@@ -614,6 +618,24 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
             </div>
           )}
         </div>
+
+        {/* Story-named resource bar — rendered only when story.meters is defined */}
+        {story.meters && meters && (
+          <div
+            data-slot="resource-bar"
+            className="flex items-center justify-center gap-6 px-3 py-1.5 rounded-[var(--player-card-radius)] border border-[var(--player-border)] bg-[var(--player-bg-card-muted)]/60 text-xs tracking-wide text-[var(--player-text-muted)]"
+          >
+            <span className="inline-flex items-baseline gap-1.5">
+              <span>{story.meters.a.name}</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--player-text-accent)]">{meters.a}</span>
+            </span>
+            <span className="h-3 w-px bg-[var(--player-border)]" aria-hidden="true" />
+            <span className="inline-flex items-baseline gap-1.5">
+              <span>{story.meters.b.name}</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--player-text-accent)]">{meters.b}</span>
+            </span>
+          </div>
+        )}
 
         {/* Passage card: image (optional) + prose in a contained, game-like panel */}
         <div 
@@ -1074,8 +1096,9 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               </div>
             )}
             <div className={`space-y-3 pt-1 transition-all duration-200 ease-out ${isAdvancing ? 'opacity-70 pointer-events-none' : ''} ${!hasFigureQuestion ? 'border border-[var(--player-divider-muted)] rounded-[var(--player-card-radius)] p-2 bg-[var(--player-bg-card-muted)]' : ''}`}>
-              {(current.choices ?? []).map((c, i) => ({ c, i })).filter(({ c }) => (c.requiresItem === true ? holding : c.requiresItem === false ? !holding : true)).map(({ c, i }) => {
+              {(current.choices ?? []).map((c, i) => ({ c, i })).filter(({ c }) => isChoiceOffered(c, holding, meters)).map(({ c, i }) => {
               const isSelected = selectedChoiceIndex === i;
+              const meterNote = choiceMeterLabel(story, c);
 
               return (
                 <button
@@ -1089,10 +1112,15 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
                       : 'border-[var(--player-btn-border)] bg-[var(--player-btn-bg)] hover:bg-[var(--player-btn-bg-hover)] hover:-translate-y-px active:scale-[0.985] active:bg-[var(--player-btn-bg-hover)]'
                     }`}
                 >
-                  <span className="flex items-center justify-between w-full">
-                    <span className="flex items-center gap-2">
+                  <span className="flex items-center justify-between w-full gap-2">
+                    <span className="flex items-center gap-2 flex-wrap">
                       <span className="marker font-semibold opacity-85">{themeMarker(era, i)}</span>
                       <span>{c.text}</span>
+                      {meterNote && (
+                        <span data-slot="choice-meter" className="text-xs font-normal text-[var(--player-btn-text-muted)]">
+                          {meterNote}
+                        </span>
+                      )}
                     </span>
                     {isSelected && (
                       <span className="text-[var(--player-btn-accent)] text-sm transition-all duration-150 ease-out">→</span>

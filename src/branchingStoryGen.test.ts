@@ -54,12 +54,16 @@ function validStory(): BranchingStory {
     protagonist: "Ned",
     companion: { name: "Mara", role: "sister" },
     item: { id: "pass", name: "pass" },
+    meters: {
+      a: { id: "oil", name: "oil", start: 2 },
+      b: { id: "nerve", name: "nerve", start: 2 },
+    },
     start: "p1",
     passages: [
       { id: "p1", text: "You are Ned, a runner. Mara waits at the gate with the lamp.", companion: { name: "Mara", role: "sister" }, choices: fork("early") },
-      { id: "early", text: "The gate opens an inch for one of you.", choices: [
+      { id: "early", text: "Keeping the lamp lit past the gate spends your oil.", choices: [
         { text: "Leave Mara", next: "a1", cowboy: COW, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
-        { text: "Keep Mara", next: "b1", cowboy: COW, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
+        { text: "Keep Mara", next: "b1", cowboy: COW, cost: { meter: "a", amount: 1 }, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
       ] },
       { id: "a1", text: "Mara stays behind the closed gate. The lane ahead is dark.", choices: fork("spine", "Feel the dark wall", "Cut across the ditch") },
       { id: "b1", text: "Mara walks at your shoulder with the lamp. Her light shows the ruts.", choices: fork("spine", "Follow Mara's lamp", "Ask Mara to watch the corner") },
@@ -75,10 +79,10 @@ function validStory(): BranchingStory {
       ] },
       { id: "f1", text: "You stand on the ferry deck as it clears the pier.", choices: fork("warn", "Grip the ferry rail", "Duck behind the wheelhouse") },
       { id: "m1", text: "You stand on the empty pier as the ferry pulls away.", choices: fork("warn", "Run the muddy towpath", "Climb the riverbank") },
-      { id: "warn", text: "The rope on the bridge is taut. The pass lets you cross by the weir.", texWarning: "Don't be on the bridge when it starts. We can see it from the bank.", choices: [
+      { id: "warn", text: "The rope on the bridge is taut. The pass and steady nerve let you cross by the weir.", texWarning: "Don't be on the bridge when it starts. We can see it from the bank.", choices: [
         { text: "Stand on the bank", next: "t1", cowboy: COW, requiresItem: false, commitment: { key: "seat", lean: "triumphant", echo: "You stayed off the bridge.", heed: "took" } },
         { text: "Stay on the bridge", next: "i1", cowboy: COW, commitment: { key: "seat", lean: "broken", echo: "You were on it.", heed: "ignored" } },
-        { text: "Show the pass", next: "p2", cowboy: COW, requiresItem: true, commitment: { key: "seat", lean: "indifferent", echo: "You crossed at the weir.", heed: "took" } },
+        { text: "Show the pass", next: "p2", cowboy: COW, requiresItem: true, requires: { meter: "b", atLeast: 2 }, commitment: { key: "seat", lean: "indifferent", echo: "You crossed at the weir.", heed: "took" } },
       ] },
       { id: "t1", text: "You stand on the river bank off the bridge.", choices: fork("resolve", "Brace against the willow", "Crouch by the reeds") },
       { id: "i1", text: "You stand in the middle of the bridge planks.", choices: fork("resolve", "Grab the bridge cable", "Drop to the planks") },
@@ -117,6 +121,7 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
     expect(SYSTEM_PROMPT).toMatch(/let it breathe/);
     expect(SYSTEM_PROMPT).toMatch(/Only the four load-bearing decisions change a later button/);
     expect(SYSTEM_PROMPT).toMatch(/Texture rejoins immediately\. A load-bearing choice that only changes adjectives is a failed generation\./);
+    expect(SYSTEM_PROMPT).toMatch(/Every new story sets "meters"/);
     expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
   });
 
