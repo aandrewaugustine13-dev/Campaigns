@@ -125,6 +125,8 @@ export interface BranchingStory {
   /** The id of the first passage. */
   start: string;
   passages: BranchingPassage[];
+  /** Story scope: "span" (full arc, max 24 passages) or "depth" (single moment, max 18 passages). */
+  scope?: "span" | "depth";
 
   /** Optional era slug for player visual theming (e.g. "civil-war", "medieval", "ancient-rome").
    * When present, the BranchingPlayer sets data-era and the CSS theme variables apply.
@@ -324,7 +326,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "diverge-options" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint";
+      | "diverge" | "diverge-options" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint" | "length";
   message: string;
 }
 
@@ -435,6 +437,7 @@ export function validateStory(data: unknown): StoryValidation {
   checkItem(s, byId, err);
   checkBlueprint(s, byId, err);
   checkDivergeOptions(s, byId, err);
+  checkLength(s, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
@@ -1301,5 +1304,30 @@ function checkDivergeOptions(
         }
       }
     }
+  }
+}
+
+const MAX_SPAN_PASSAGES = 24;
+const MAX_DEPTH_PASSAGES = 18;
+
+// Stories with commitments follow the nine-slot blueprint and stop: at most 24
+// passages for span (or when scope is omitted) and at most 18 for depth.
+// Legacy cartridges without commitments stay exempt.
+function checkLength(
+  story: BranchingStory,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const hasCommitments = story.passages.some((p) =>
+    (p?.choices ?? []).some((c) => c?.commitment != null),
+  );
+  if (!hasCommitments) return;
+
+  const isDepth = story.scope === "depth";
+  const cap = isDepth ? MAX_DEPTH_PASSAGES : MAX_SPAN_PASSAGES;
+  if (story.passages.length > cap) {
+    err(
+      "length",
+      `story has ${story.passages.length} passages; max is ${cap} for ${isDepth ? "depth" : "span"}`,
+    );
   }
 }

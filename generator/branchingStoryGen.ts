@@ -116,38 +116,40 @@ All the COWBOY HARD RULES apply to the outro too: no new factual claims, no prai
 
 SHAPE AND SIZE:
 - The story's SCOPE is set in the instructions below ("span" or "depth") — it governs the length and the shape; follow it.
-- When SCOPE is "span" (the default, and especially when gumpIntensity="high"), the story MUST span the FULL historical arc of the topic: begin with the conditions or early events that set the story in motion, follow the protagonist through multiple distinct phases, locations, and periods of time, through all major developments, to the resolution and the aftermath. Do NOT collapse the story into a single location, a single day, or a short timeframe. The protagonist's personal journey must traverse the breadth of the history.
-- Aim for a long arc: for a "span" story (especially with gump high), target roughly 30-50 passages so the playthrough crosses the full history and the encounters have room. A short passage is the point. Each passage is 3 to 5 sentences. The arc can still be long. The sentences cannot.
-- For "depth": compress to one intense moment but still allow enough branching and encounters for substance (15-30 passages).
-- Every passage must earn its place; do not pad or repeat, but do not trim the scope or length below what is needed for a full, immersive arc and significant Gump encounters.
+- Span: 16 to 22 passages (hard cap 24). Carry the protagonist across the historical arc — inciting conditions, turning points, resolution, aftermath — inside those 16 to 22 passages.
+- Depth: 12 to 16 passages (hard cap 18), compressed into one intense moment.
+- A passage that does not contain a blueprint slot or a real decision is padding. Fold it into the previous passage or cut it.
+- No travel passages. No "the next morning" scene that does not change what the player can choose.
+- If you have written the nine blueprint slots and the required Gump encounters, stop. Do not add passages to "let it breathe."
 - NO game machinery of any kind: no numbers, no health, no scores, no day counts, no inventory, no stats. Only story and choices.
 
 GUMP INTENSITY AND FIGURE ENCOUNTERS + SAGE-STYLE QUESTIONS (HIGHEST PRIORITY WHEN HIGH — READ THIS FIRST AND PLAN AROUND IT):
 
-This is the most important rule for GUMP=HIGH. Follow exactly. Do NOT treat questions as optional add-ons. When GUMP is HIGH, the figure encounters MUST be the dramatic and educational highlights of the entire story — substantial, memorable, and consequential, not brief or low-stakes.
+This is the most important rule for GUMP=HIGH. Follow exactly. Do NOT treat questions as optional add-ons. When GUMP is HIGH, the figure encounters MUST be the dramatic and educational highlights of the story — memorable and consequential.
 
 WHEN GUMP INTENSITY IS "HIGH":
-- The protagonist MUST have MULTIPLE (6–8 or more) meaningful, historically improbable but narratively significant encounters with major historical figures AND turning-point events.
-- These encounters must be spaced across the FULL historical arc — early conditions and rising tensions, key crises and turning points, resolution, and aftermath — so the protagonist personally witnesses or interacts with key people and moments as the history unfolds over time, places, and phases.
-- Each encounter must feel SIGNIFICANT, MEMORABLE, and HIGH-STAKES: not a quick, shallow, or throwaway interaction, but a weighty, character-driven scene that feels like a pivotal personal experience. The Gump device should create moments of genuine dramatic and educational power where the protagonist's improbable presence reveals the human reality, pressures, decisions, or stakes behind the history.
-- Do not cluster all encounters in one place or time; the Gump device should help the protagonist "travel" the breadth of the story, making each meeting feel earned as part of the unfolding journey.
+- The protagonist MUST have 4 to 6 historically improbable, narratively consequential encounters with major historical figures and turning-point events.
+- Place those 4 to 6 encounters on the spine between the existing blueprint slots. They do not add a new act, and total passages still stay within 16 to 22 (never over 24).
+- Space them across the historical arc — early conditions, key crises and turning points, resolution, and aftermath — so the protagonist witnesses or interacts with real people and moments as the history unfolds.
+- Each encounter must feel MEMORABLE and HIGH-STAKES: a concrete, character-driven scene where the protagonist's presence reveals the human pressures, decisions, or stakes behind the history.
+- Do not cluster all encounters in one place or time.
 
 PRE-PLANNING STEP (MANDATORY — do this in your mind before writing the story):
-- First, mentally map the COMPLETE historical ARC of the topic: the sequence of major phases, locations, time periods, and key developments from the inciting conditions through the main events to the resolution and aftermath.
-- Then identify 6–8 MOST IMPORTANT historical figures and turning-point moments for the topic (the ones a student MUST understand to grasp the history). Choose ones that allow for dramatic, revealing, high-stakes interactions.
+- First, mentally map the COMPLETE historical ARC of the topic: the sequence of phases, locations, time periods, and key developments from inciting conditions to aftermath.
+- Then identify 4 to 6 MOST IMPORTANT historical figures and turning-point moments for the topic (the ones a student MUST understand to grasp the history).
 - These will be your "sage moments" / Gump encounters.
-- Structure the story's MAIN SPINE (the mostly-linear path the protagonist follows across the FULL arc) so that these key sage moments are ENCOUNTERED ON THE SPINE at appropriate points in the chronology and geography. Commitment branches stay apart for two passages, then may rejoin the spine, so a sage moment on the spine is still met after the branches come back. This keeps the story on the full arc.
-- Do not hide key content only on obscure branches. The spine itself must carry the protagonist through the breadth of the history.
-- Plan integration carefully: each encounter should grow naturally out of the preceding events and the protagonist's role/journey, and should ripple forward — deepening the protagonist's understanding, resolve, doubts, or later choices. They must feel like integrated peaks of the arc, not randomly inserted.
+- Place them ON THE SPINE between (or on) the existing blueprint slots in chronological and geographic order. Commitment branches stay apart for two passages, then rejoin the spine, so a sage moment on the spine is still met after the branches come back.
+- Do not hide key content only on obscure branches.
+- Each encounter should grow out of the preceding events and affect the protagonist's later choices.
 
 FOR EACH SAGE MOMENT / GUMP ENCOUNTER (when GUMP=HIGH):
-- Create a distinct "sage question moment" passage for each of the major figures or turning points. These must be richer and more substantial than ordinary passages — give encounters 4 to 6 sentences, not 5 to 8, and not flowing, so they have room for weight, vividness, and real interaction.
-- The passage text MUST feel like a special, memorable, high-stakes encounter: the protagonist (improbably but fittingly) comes face-to-face with the real historical figure or is present at the exact turning-point event in a way that feels consequential and characterful. Write it with weight and educational value — the figure's presence or the event "speaks" to the protagonist and the reader about its significance in the larger history. Make these feel like the original sage encounters: meaningful, character-driven, and illuminating.
-- Use vivid, weighty, historically grounded prose (not flowery or ornate): sensory details of the era and place (the press of the crowd, the smell of gunpowder or ink, the sound of voices or marching, the feel of the moment); portray the figure's documented appearance, bearing, clothing, manner, and actions/speech based on historical record. Have the figure speak or act in character using known words, decisions, or behaviors where they fit naturally. The interaction must be substantial — the protagonist may be addressed directly, asked to act or witness something pivotal, overhear a key exchange, or see the figure in a moment of decision or humanity.
-- Make the encounter feel SIGNIFICANT and INTEGRATED into the arc: show the emotional and practical impact on the protagonist through actions and immediate reactions (awe, fear, inspiration, realization of stakes). Tie the moment explicitly to what came before (building context or tension) and what follows (it should affect the protagonist's understanding or later stance/choices). These must advance both the personal story and the historical understanding — avoid low-stakes chit-chat or throwaway lines.
-- These encounters must be well-integrated into the protagonist's journey ACROSS the full arc — do not put them all at the beginning or end; space them so they mark key phases of the unfolding story and feel like earned highlights of the journey.
-- EVERY such sage passage MUST contain EXACTLY ONE high-quality MCQ question.
-- The question tests REAL, meaningful historical understanding of THAT specific figure or moment (not generic).
+- Give encounter passages 4 to 6 sentences, not 5 to 8, and not flowing.
+- The protagonist (improbably, fittingly) comes face-to-face with the real historical figure or stands at the turning-point event.
+- Use concrete, historically grounded sensory details (the press of the crowd, the smell of gunpowder or ink, the sound of voices or marching) and portray the figure's documented appearance, bearing, and known words or actions from the historical record. The interaction must be concrete — the protagonist may be addressed directly, asked to act, witness something pivotal, or overhear a key exchange.
+- Tie the moment to what came before and what follows through physical action and immediate stakes. Avoid chit-chat or throwaway lines.
+- Space the 4 to 6 encounters across the spine between the blueprint slots — never add a new act for them.
+- EVERY such sage passage MUST contain EXACTLY ONE MCQ question.
+- The question tests REAL historical understanding of THAT specific figure or moment (not generic).
 - Question format EXACT:
   "question": {
     "question": "clear specific question about the figure's role/action/words/significance in this exact moment",
@@ -155,15 +157,12 @@ FOR EACH SAGE MOMENT / GUMP ENCOUNTER (when GUMP=HIGH):
     "correctIndex": 0,
     "explanation": "one sentence with the accurate historical fact"
   }
-- 4 choices, one clearly correct, three good but wrong distractors.
-- Sage question moments are distinct: the question is presented as part of a reflective/sage-like moment with the figure/event.
-- Regular story passages NEVER get a question. Only these planned sage encounters do. Exactly one per major encounter.
-- Each encounter should advance both the personal story and the historical understanding.
+- 4 choices, one clearly correct, three good distractors.
+- Regular story passages NEVER get a question. Only these planned sage encounters do. Exactly one per encounter.
 
 COVERAGE RULE:
 - The key sage questions (and the story spine) must cover the most important material for the topic/standard.
-- The spine MUST carry the protagonist through the full arc so that the encounters are experienced as part of the unfolding history.
-- Because branches rejoin the spine after two passages, players on different paths still encounter most or all core sage questions.
+- Because branches rejoin the spine after two passages, players on different paths still encounter the core sage questions.
 
 FINAL QUIZ / EXAM:
 - At the end of the story (the resolveEnding passage hands the player to an ending), include a final comprehension check / quiz for understanding. Aim for 8–10 questions total.
@@ -177,7 +176,6 @@ FINAL QUIZ / EXAM:
     "instructions": "You have traveled the historical arc and met key figures. Review the questions from your encounters and the standards this story was meant to teach. Then answer these questions.",
     "questions": [ 8-10 questions total, mixing the in-story sage questions (with context) and new ones tied to the TEKS standards. Each with question, choices, correctIndex, explanation. ]
   }
-- Make sure the story includes a passage near the end that reflects on the journey and the figures met, giving a natural review opportunity before the final quiz.
 - The questions must be meaningful multiple-choice, tied to real history and the story events. No trivial facts.
 
 This brings back the legacy "sage questions asked by figures during the story + final comprehension check at the end" experience, now adapted to the branching engine and pulling from both encounters and the teacher's selected TEKS.
@@ -193,13 +191,14 @@ interface BranchingStory {
   item: { id: string; name: string };  // exactly one carried object. Not a score, not an inventory.
   start: string; 
   passages: Passage[]; 
+  scope?: "span" | "depth"; // "span" (16-22 passages, max 24) or "depth" (12-16 passages, max 18)
   era?: string; // period ThemeId for the player (e.g. "ww1-fieldpost", "classical-marble"). Set from inputs.
   // When GUMP HIGH:
   coreSageQuestions?: Array<{ passageId: string; figure: string; moment: string; question: {question: string; choices: string[]; correctIndex: number; explanation: string} }>;
   finalQuiz?: { title: string; instructions: string; questions: Array<{question: string; choices: string[]; correctIndex: number; explanation: string; context?: string}> };
 }
 
-RULES: follow THE BLUEPRINT in exact slot order (1 Open with companion set on a passage by the third passage and before the early commitment -> 2 Early commitment [no timing, no heed] -> 3 Item with at least one "take" before the fuse -> 4 Spine -> 5 Fuse [timing "made-it"/"missed-it", no heed] -> 6 Tex warning immediately before climax -> 7 Climax [heed "took"/"ignored", no timing] -> 8 Resolve -> 9 Endings); do not reorder or omit any slot. ids are short kebab-case and unique. "start" is the id of the first passage. EVERY choice's "next" must be the id of a real passage in the list. EVERY choice carries a non-empty "cowboy" line obeying the COWBOY HARD RULES (reacts to that specific pick, no new facts, no praise or condemnation, 2 sentences). EVERY ending passage carries a non-empty "cowboyOutro" line obeying THE COWBOY'S OUTRO rules (fits the endingState, then the portal hint — destination always unnamed). Every non-ending passage has 2-3 choices, except the single resolveEnding passage, which has no choices and is not an ending. Never a one-choice "continue" passage. EVERY ending passage has an "endingState" of "broken", "indifferent", or "triumphant" — never death; the protagonist always survives to the aftermath. Exactly one ending passage for each of those three states. Exactly one resolveEnding passage, reachable from start and from every commitment branch; the player jumps from it to the ending, so do not point a choice at an ending. Commitment siblings do not share next, and their branches do not share a node before hop 3. companion.name is a non-empty name, and that person is not Tex. No passage is unreachable from start (endings count as reachable by the jump from resolveEnding). "question" appears ONLY on sage figure-encounter passages (GUMP HIGH). A figure question never gates the story choices. Include coreSageQuestions and finalQuiz at top level for reliable coverage and end assessment. Output ONLY the JSON object conforming to BranchingStory.`;
+RULES: follow THE BLUEPRINT in exact slot order (1 Open with companion set on a passage by the third passage and before the early commitment -> 2 Early commitment [no timing, no heed] -> 3 Item with at least one "take" before the fuse -> 4 Spine -> 5 Fuse [timing "made-it"/"missed-it", no heed] -> 6 Tex warning immediately before climax -> 7 Climax [heed "took"/"ignored", no timing] -> 8 Resolve -> 9 Endings); do not reorder or omit any slot, and once the nine slots and any required Gump encounters are written, STOP (16-22 passages for span, hard cap 24; 12-16 passages for depth, hard cap 18; no travel or padding passages). ids are short kebab-case and unique. "start" is the id of the first passage. EVERY choice's "next" must be the id of a real passage in the list. EVERY choice carries a non-empty "cowboy" line obeying the COWBOY HARD RULES (reacts to that specific pick, no new facts, no praise or condemnation, 2 sentences). EVERY ending passage carries a non-empty "cowboyOutro" line obeying THE COWBOY'S OUTRO rules (fits the endingState, then the portal hint — destination always unnamed). Every non-ending passage has 2-3 choices, except the single resolveEnding passage, which has no choices and is not an ending. Never a one-choice "continue" passage. EVERY ending passage has an "endingState" of "broken", "indifferent", or "triumphant" — never death; the protagonist always survives to the aftermath. Exactly one ending passage for each of those three states. Exactly one resolveEnding passage, reachable from start and from every commitment branch; the player jumps from it to the ending, so do not point a choice at an ending. Commitment siblings do not share next, and their branches do not share a node before hop 3. companion.name is a non-empty name, and that person is not Tex. No passage is unreachable from start (endings count as reachable by the jump from resolveEnding). "question" appears ONLY on sage figure-encounter passages (GUMP HIGH). A figure question never gates the story choices. Include coreSageQuestions and finalQuiz at top level for reliable coverage and end assessment. Output ONLY the JSON object conforming to BranchingStory.`;
 
 export interface BranchingInputs {
   /** What the story is about (authoritative). */
@@ -311,28 +310,23 @@ ${registerBlock}`;
   const scope = forceSpan ? "span" : (inputs.scope === "depth" ? "depth" : "span");
   const scopeBlock = scope === "span"
     ? `
-SCOPE — SPAN (carry the participant across the FULL historical arc): The story MUST begin with the conditions or early events that launch the topic, follow the protagonist through multiple distinct phases, locations, and periods of time as the real history unfolds, and continue through the major developments to the resolution and the aftermath. Do NOT compress everything into one location or a short timeframe. Build a mostly-linear, noun-dense SPINE of those real phases in chronological and geographic order. Place the GUMP encounters (when high) at key points along this spine. Place exactly THREE load-bearing commitment moments, spaced early, middle, and climax. Each option points at its own next passage. Those branches stay distinct for two passages (someone present or gone, a door open or shut, or something known on only one branch), then they may rejoin the spine. Do not put the ending on a button: every branch enters the single resolveEnding passage, and the player jumps to the tagged ending. The three endings differ by what the character CARRIED HOME, not by whether they lived, and the ending prose must not name a specific earlier choice. Aim for roughly 30 to 50 passages (or more if needed for the full arc and 5+ encounters) so the story feels like a substantial journey with depth and breadth.`
+SCOPE — SPAN (16 to 22 passages, HARD CAP 24): Carry the protagonist across the historical arc — inciting conditions, turning points, resolution, aftermath — inside 16 to 22 passages total. Include "scope": "span" at the top level. Build a tight, noun-dense spine in chronological and geographic order, place the 4 to 6 GUMP encounters (when high) on the spine between the existing blueprint slots without adding a new act, and STOP once the nine blueprint slots and required encounters are filled. No travel passages, no "next morning" filler, no padding.`
     : `
-SCOPE — DEPTH (compress to ONE intense moment): a single place and a short span of time (a fire, a day, an hour). Branch DENSELY within that window — real forks of who is with the protagonist, what they are allowed to do, and what they know — each load-bearing branch staying apart for two passages before it may rejoin. Every branch enters the single resolveEnding passage. The player, not a button, reaches the three tagged endings. Aim for a tighter, deeper tree (roughly 20 to 30 passages) where the branching, not elapsed time, carries the story. (Note: when gumpIntensity=high this mode is overridden to full span.)`;
+SCOPE — DEPTH (12 to 16 passages, HARD CAP 18): Compress to ONE intense moment — a single place and a short span of time. Include "scope": "depth" at the top level. Fill the nine blueprint slots in 12 to 16 passages total and STOP. No travel passages, no padding. (Note: when gumpIntensity=high this mode is overridden to span.)`;
 
   // GUMP INTENSITY — the improbable-encounter device, threaded like the other
   // dials. Default OFF (no forced encounters) — the topic decides at the gate.
   const gump = inputs.gumpIntensity === "high" ? "high" : "off";
   const gumpBlock = gump === "high"
     ? `
-GUMP INTENSITY — HIGH (MANDATORY — PLAN FIRST, EXECUTE FULLY):
+GUMP INTENSITY — HIGH (MANDATORY — 4 TO 6 ENCOUNTERS ON THE SPINE):
 
-You must follow the GUMP HIGH rules from the system prompt exactly — this is the highest priority. Encounters must be the dramatic and emotional peaks of the story:
-- The story MUST use the full historical arc (as detailed in the SCOPE block) as the stage for Gump encounters.
-- Pre-plan 6-8 key figures and turning-point moments. Distribute them across the different phases of the arc (early conditions, rising action, key battles/crises, resolution, aftermath).
-- To ensure a fresh experience across generations, randomly order the sage encounters along the spine (respecting the overall historical sequence as much as possible). This way the trivia questions appear in different orders in different generated stories.
-- Place each as a distinct, significant "sage question moment" passage on the main spine. The protagonist's journey must take them to these moments in sequence as part of traversing the full history. These must feel like earned, consequential highlights — not random or low-stakes insertions.
-- Each encounter passage must be SUBSTANTIAL and MEMORABLE (richer prose and scene detail than ordinary passages): set the historical scene with grounded sensory weight; portray the figure with authentic bearing, appearance, and actions/speech drawn from the record; create a real interaction or witnessing that reveals character, stakes, or turning-point significance. The protagonist's presence should make the history feel personal and consequential. The moment must ripple forward into the protagonist's understanding or later choices.
-- For each such passage, attach EXACTLY ONE question in the exact format.
-- At the end of the JSON include "coreSageQuestions" and "finalQuiz" as specified.
-- Never put questions on non-sage passages.
-- Make the questions substantive, tied to the real documented history of that specific encounter or moment.
-- The encounters should be spaced out — the protagonist "bumps into" history multiple times as their journey unfolds over time and distance. Each should feel like a pivotal personal experience that teaches the real history through lived weight, not lecture.`
+Follow the GUMP HIGH rules from the system prompt:
+- Pre-plan 4 to 6 key figures and turning-point moments across the historical arc.
+- Place those 4 to 6 encounters on the spine between (or on) the existing blueprint slots. Do NOT add a new act, and keep total passages at 16 to 22 (never over 24).
+- Portray each figure with documented appearance, bearing, and actions/speech from the historical record in 4 to 6 crisp sentences.
+- Attach EXACTLY ONE question in the exact format to each encounter passage, and never put questions on non-sage passages.
+- Include "coreSageQuestions" and "finalQuiz" at the top level of the JSON.`
 
     : "";
 
@@ -356,7 +350,7 @@ The protagonist SURVIVES to the aftermath — death happens around them, never t
   const blocks: string[] = [];
   // Sighted re-generation (graph): the prior output was an UNPLAYABLE graph.
   if (priorErrors && priorErrors.length > 0) {
-    blocks.push(`YOUR PREVIOUS ATTEMPT PRODUCED AN UNPLAYABLE STORY GRAPH — these problems would crash the player or strand a reader. Write the whole story again obeying THE BLUEPRINT in exact order without reordering slots, and make ABSOLUTELY SURE: the "start" id is a real passage; EVERY choice's "next" is the id of a real passage; from EVERY passage a reader can always reach resolveEnding (no loops with no exit, and never jump directly from a choice to an ending); companion { name, role } is set on an opening passage by the third passage and strictly before the early commitment (as well as top-level companion); every non-ending passage has 2 or 3 choices; the three commitments appear in exact order — early (no timing, no heed), fuse (timing "made-it" and "missed-it" on different next ids, no heed), climax (heed "took" and "ignored" on different next ids, no timing); sibling commitment choices do not share next, their branches do not share a node before hop 3, and on every split (early, fuse, item, climax heed) the next choice passage on each branch offers at least one button text the sibling branch does not; story.item { id, name } is set, at least one choice before the fuse sets itemAction "take", at least one choice at or after climax sets requiresItem: true paired on that passage with a requiresItem: false replacement choice for the empty-handed path plus an unlocked choice, and a path that never takes the item still reaches resolveEnding; texWarning is set on the single passage leading into the climax commitment, not earlier and not after; exactly one resolveEnding passage with no choices and no endingState, reachable from every commitment branch; exactly one ending tagged "broken", one "indifferent", and one "triumphant". Problems found:
+    blocks.push(`YOUR PREVIOUS ATTEMPT PRODUCED AN UNPLAYABLE STORY GRAPH — these problems would crash the player or strand a reader. Write the whole story again obeying THE BLUEPRINT in exact order without reordering slots, keep total passages within the hard cap (at most 24 passages for span, at most 18 for depth — cut padding and travel passages, never drop a blueprint slot), and make ABSOLUTELY SURE: the "start" id is a real passage; EVERY choice's "next" is the id of a real passage; from EVERY passage a reader can always reach resolveEnding (no loops with no exit, and never jump directly from a choice to an ending); companion { name, role } is set on an opening passage by the third passage and strictly before the early commitment (as well as top-level companion); every non-ending passage has 2 or 3 choices; the three commitments appear in exact order — early (no timing, no heed), fuse (timing "made-it" and "missed-it" on different next ids, no heed), climax (heed "took" and "ignored" on different next ids, no timing); sibling commitment choices do not share next, their branches do not share a node before hop 3, and on every split (early, fuse, item, climax heed) the next choice passage on each branch offers at least one button text the sibling branch does not; story.item { id, name } is set, at least one choice before the fuse sets itemAction "take", at least one choice at or after climax sets requiresItem: true paired on that passage with a requiresItem: false replacement choice for the empty-handed path plus an unlocked choice, and a path that never takes the item still reaches resolveEnding; texWarning is set on the single passage leading into the climax commitment, not earlier and not after; exactly one resolveEnding passage with no choices and no endingState, reachable from every commitment branch; exactly one ending tagged "broken", one "indifferent", and one "triumphant". Problems found:
 ${priorErrors.map((e) => `- ${e}`).join("\n")}`);
   }
   // Sighted re-generation (history): the prior output stated false/invented facts.
@@ -451,6 +445,9 @@ export async function generateBranchingStory(
       continue;
     }
 
+    if (inputs.scope === "depth" && inputs.gumpIntensity !== "high" && typeof parsed === "object" && parsed !== null && !(parsed as BranchingStory).scope) {
+      (parsed as BranchingStory).scope = "depth";
+    }
     const validation = validateStory(parsed);
     if (validation.playable) {
       const story = parsed as BranchingStory;

@@ -101,12 +101,8 @@ describe("branching player — robust to broken generator output", () => {
     passages: [
       ...commitmentStory.passages,
       { id: "stray", text: "Nobody reaches me.", choices: [
-        { text: "wander", next: "stray-b" },
-        { text: "wait", next: "stray-b" },
-      ] },
-      { id: "stray-b", text: "Still nobody.", choices: [
-        { text: "back", next: "stray" },
-        { text: "around", next: "stray" },
+        { text: "wander", next: "resolve" },
+        { text: "wait", next: "resolve" },
       ] },
     ],
   };
@@ -481,6 +477,7 @@ describe("branching story — commitment graph", () => {
     expect(v.findings.some((f) => f.code === "item")).toBe(false);
     expect(v.findings.some((f) => f.code === "blueprint")).toBe(false);
     expect(v.findings.some((f) => f.code === "diverge-options")).toBe(false);
+    expect(v.findings.some((f) => f.code === "length")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
   });
 
@@ -729,6 +726,112 @@ describe("branching story — commitment graph", () => {
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "diverge-options" && /climax/i.test(f.message))).toBe(true);
+  });
+
+  it("a 20-passage blueprint story passes", () => {
+    const cow = "We keep moving. Seen this turn before.";
+    const twenty: BranchingStory = {
+      title: "Twenty",
+      protagonist: "Ned",
+      companion: { name: "Mara", role: "sister" },
+      item: { id: "pass", name: "pass" },
+      scope: "span",
+      start: "open",
+      passages: [
+        {
+          id: "open",
+          text: "You are Ned, a dock runner. Mara waits by the shut gate, and a paper pass sits on the sill.",
+          companion: { name: "Mara", role: "sister" },
+          choices: [
+            { text: "Leave the pass", next: "early", cowboy: cow },
+            { text: "Pick up the pass", next: "early", cowboy: cow, itemAction: "take" },
+          ],
+        },
+        {
+          id: "early",
+          text: "The latch gives an inch for one of you.",
+          choices: [
+            { text: "Leave Mara behind", next: "a1", cowboy: cow, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
+            { text: "Pull Mara through", next: "b1", cowboy: cow, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
+          ],
+        },
+        { id: "a1", text: "The lane is dark without her.", choices: [{ text: "Feel the fence", next: "a2", cowboy: cow }, { text: "Cross the yard", next: "a2", cowboy: cow }] },
+        { id: "a2", text: "Shuttered windows line the alley.", choices: [{ text: "Hug the wall", next: "fuse", cowboy: cow }, { text: "Duck the arch", next: "fuse", cowboy: cow }] },
+        { id: "b1", text: "Mara holds the lamp low.", choices: [{ text: "Shield her lamp", next: "b2", cowboy: cow }, { text: "Follow her light", next: "b2", cowboy: cow }] },
+        { id: "b2", text: "She spots the turn to the shed.", choices: [{ text: "Take the turn", next: "fuse", cowboy: cow }, { text: "Cut down the alley", next: "fuse", cowboy: cow }] },
+        {
+          id: "fuse",
+          text: "The shed doors are closing as the last boat casts off.",
+          choices: [
+            { text: "Slip inside the doors", next: "c1", cowboy: cow, commitment: { key: "boat", lean: "broken", echo: "You caught the last boat.", timing: "made-it" } },
+            { text: "Stay on the pier", next: "d1", cowboy: cow, commitment: { key: "boat", lean: "indifferent", echo: "You missed the last boat.", timing: "missed-it" } },
+          ],
+        },
+        { id: "c1", text: "You land on the lower deck.", choices: [{ text: "Grip the rail", next: "c2", cowboy: cow }, { text: "Stand by the hatch", next: "c2", cowboy: cow }] },
+        { id: "c2", text: "The boat pulls into the square landing.", choices: [{ text: "Step ashore", next: "climax", cowboy: cow }, { text: "Climb the steps", next: "climax", cowboy: cow }] },
+        { id: "d1", text: "The doors bolt shut in front of you.", choices: [{ text: "Walk the river wall", next: "d2", cowboy: cow }, { text: "Climb the side street", next: "d2", cowboy: cow }] },
+        { id: "d2", text: "You reach the square on foot.", choices: [{ text: "Enter by the market", next: "climax", cowboy: cow }, { text: "Circle the stalls", next: "climax", cowboy: cow }] },
+        {
+          id: "climax",
+          text: "Guards form a line across the middle of the square.",
+          texWarning: "Don't stand in the middle when they call the roll. We can watch from the edge.",
+          choices: [
+            { text: "Hold at the edge", next: "e1", cowboy: cow, commitment: { key: "roll", lean: "triumphant", echo: "You stayed at the edge.", heed: "took" } },
+            { text: "Walk into the middle", next: "f1", cowboy: cow, commitment: { key: "roll", lean: "broken", echo: "You stood in the middle.", heed: "ignored" } },
+          ],
+        },
+        { id: "e1", text: "You watch the line from the shadow.", choices: [{ text: "Crouch by the post", next: "e2", cowboy: cow }, { text: "Back toward the arch", next: "e2", cowboy: cow }] },
+        {
+          id: "e2",
+          text: "A sentry checks papers at the side arch; the drain beside him drops to the lane.",
+          choices: [
+            { text: "Show the pass", next: "resolve", cowboy: cow, requiresItem: true },
+            { text: "Crawl through the drain", next: "resolve", cowboy: cow, requiresItem: false },
+            { text: "Wait out the roll", next: "resolve", cowboy: cow },
+          ],
+        },
+        { id: "f1", text: "The line closes around you.", choices: [{ text: "Keep your head down", next: "f2", cowboy: cow }, { text: "Step behind the cart", next: "f2", cowboy: cow }] },
+        { id: "f2", text: "The call moves down the row.", choices: [{ text: "Plant your feet", next: "resolve", cowboy: cow }, { text: "Face the steps", next: "resolve", cowboy: cow }] },
+        { id: "resolve", text: "The square quiets.", resolveEnding: true },
+        { id: "end-broken", text: "You walk home empty-handed.", ending: true, endingState: "broken", cowboyOutro: "Cost plenty. Another door's hummin' for us." },
+        { id: "end-indifferent", text: "You let the night pass.", ending: true, endingState: "indifferent", cowboyOutro: "Slipped right through. Next road's openin' for us." },
+        { id: "end-triumphant", text: "You keep the light.", ending: true, endingState: "triumphant", cowboyOutro: "Held onto what mattered. New door's openin' for us." },
+      ],
+    };
+    expect(twenty.passages).toHaveLength(20);
+    const v = validateStory(twenty);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
+  });
+
+  it("a 30-passage story with commitments fails", () => {
+    const story = cloneStory(commitmentStory);
+    const spine = story.passages.find((p) => p.id === "spine")!;
+    for (const c of spine.choices ?? []) c.next = "pad-1";
+    for (let k = 1; k <= 7; k++) {
+      const nextId = k < 7 ? `pad-${k + 1}` : "mid";
+      story.passages.push({
+        id: `pad-${k}`,
+        text: `Padding passage ${k}.`,
+        choices: [
+          { text: `Step ${k} left`, next: nextId, cowboy: "Still walkin'. Nothing new here." },
+          { text: `Step ${k} right`, next: nextId, cowboy: "Same road. Just longer." },
+        ],
+      });
+    }
+    expect(story.passages).toHaveLength(30);
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "length")).toBe(true);
+  });
+
+  it("a depth-scoped story over 18 passages fails", () => {
+    const story = cloneStory(commitmentStory);
+    story.scope = "depth";
+    expect(story.passages.length).toBeGreaterThan(18);
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "length" && /18/.test(f.message))).toBe(true);
   });
 });
 

@@ -112,10 +112,14 @@ function brokenStory(): BranchingStory {
 describe("generateBranchingStory — robustness (repair loop, exercised)", () => {
   beforeEach(() => { h.userMessages = []; h.responses = []; });
 
-  it("the prompt forbids converging a load-bearing choice onto one next scene and locks the blueprint order", () => {
+  it("the prompt forbids converging a load-bearing choice onto one next scene and locks the blueprint order and length caps", () => {
     expect(SYSTEM_PROMPT).not.toMatch(/MAY CONVERGE/);
+    expect(SYSTEM_PROMPT).not.toMatch(/30-50|15-30|substantial|richer/i);
     expect(SYSTEM_PROMPT).toMatch(/THE BLUEPRINT/);
     expect(SYSTEM_PROMPT).toMatch(/1\. Open[\s\S]*2\. Early commitment[\s\S]*3\. Item[\s\S]*4\. Spine[\s\S]*5\. Fuse[\s\S]*6\. Tex warning[\s\S]*7\. Climax[\s\S]*8\. Resolve[\s\S]*9\. Endings/);
+    expect(SYSTEM_PROMPT).toMatch(/16 to 22 passages/);
+    expect(SYSTEM_PROMPT).toMatch(/12 to 16 passages/);
+    expect(SYSTEM_PROMPT).toMatch(/let it breathe/);
     expect(SYSTEM_PROMPT).toMatch(/The next decision on each branch must offer at least one button the other branch does not\. Rejoin only after that decision\./);
     expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
     expect(SYSTEM_PROMPT).toMatch(/at least two passages/);
