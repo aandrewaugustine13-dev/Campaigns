@@ -34,10 +34,10 @@
     },
     {
       "id": "a1",
-      "text": "The lane is empty. Mara is not in it.",
+      "text": "The lane is dark without the lamp. Mara is behind the shut gate.",
       "choices": [
-        { "text": "Walk the lane", "next": "a2", "cowboy": "Empty lane. We hear our own steps." },
-        { "text": "Cut through the yard", "next": "a2", "cowboy": "Yard's quiet. No lamp ahead of us." }
+        { "text": "Feel along the fence", "next": "a2", "cowboy": "Splinters under our fingers. No lamp ahead of us." },
+        { "text": "Cut through the dark yard", "next": "a2", "cowboy": "Yard's pitch black. We hear our own steps." }
       ]
     },
     {
@@ -52,8 +52,8 @@
       "id": "b1",
       "text": "Mara walks at your shoulder. The lamp stays lit.",
       "choices": [
-        { "text": "Walk the lane with her", "next": "b2", "cowboy": "Two sets of steps. The lamp throws a circle." },
-        { "text": "Cut through the yard with her", "next": "b2", "cowboy": "She holds the light low so we can see the ruts." }
+        { "text": "Ask Mara to shield the flame", "next": "b2", "cowboy": "Her hand cups the glass. Wind doesn't take our light." },
+        { "text": "Follow her light down the lane", "next": "b2", "cowboy": "Two sets of steps. She holds the lamp low over the ruts." }
       ]
     },
     {
@@ -100,43 +100,44 @@
       "id": "c1",
       "text": "You are inside the shed as the doors meet. The clerk calls the names in the room with you, and the boat horn sounds from the boards under your feet.",
       "choices": [
-        { "text": "Keep walking", "next": "c2", "cowboy": "Names in the room. We stay on the boards." },
-        { "text": "Take the side street", "next": "c2", "cowboy": "Side of the shed. The horn is under us." }
+        { "text": "Step onto the lower deck", "next": "c2", "cowboy": "Planks shift under us. Names keep rollin' in the shed." },
+        { "text": "Stand by the clerk's table", "next": "c2", "cowboy": "Ledger's right there. The horn shakes the floor under us." }
       ]
     },
     {
       "id": "c2",
       "text": "The boat is moving and you are on it. The dock slides away through the gap in the doors.",
       "choices": [
-        { "text": "Enter the square", "next": "climax", "cowboy": "Dock's behind the doors. We come off onto the square." },
-        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round, still on the boat. The square is ahead." }
+        { "text": "Step off at the square landing", "next": "climax", "cowboy": "Dock's behind the doors. We come off onto the square." },
+        { "text": "Climb the stone steps", "next": "climax", "cowboy": "Wet steps up from the landing. The square is ahead." }
       ]
     },
     {
       "id": "d1",
       "text": "You are outside on the dock. The doors shut. You can hear the clerk call the names through the wood, and the boat horn answers from the water.",
       "choices": [
-        { "text": "Keep walking", "next": "d2", "cowboy": "Doors are shut. We hear the names from out here." },
-        { "text": "Take the side street", "next": "d2", "cowboy": "Side street. The horn is still on the water." }
+        { "text": "Follow the river wall", "next": "d2", "cowboy": "Doors stay bolted. We hear the names fade through the planks." },
+        { "text": "Cut up the side street", "next": "d2", "cowboy": "Side street climbs from the pier. The horn's already out on the water." }
       ]
     },
     {
       "id": "d2",
-      "text": "The boat is gone down the river. You are still on the dock, and you hear the horn once more before it fades.",
+      "text": "The boat is gone down the river. You are still on the dock road, and you hear the horn once more before it fades.",
       "choices": [
-        { "text": "Enter the square", "next": "climax", "cowboy": "Horn fades. We come off the dock toward the square." },
-        { "text": "Go around to the square", "next": "climax", "cowboy": "Long way round the dock. We still hear the water." }
+        { "text": "Enter the square on foot", "next": "climax", "cowboy": "Horn fades. We come off the dock road toward the square." },
+        { "text": "Circle behind the market", "next": "climax", "cowboy": "Long way round the stalls. We still hear the water." }
       ]
     },
     {
       "id": "climax",
-      "text": "The square fills. Someone in the middle calls for the lamp. The pass would let you answer from the edge.",
+      "text": "The square fills. Someone in the middle calls for the lamp. The pass would let you answer from the guard post; without it you can only crouch at the dark edge.",
       "texWarning": "Don't stand in the middle when they call for the lamp. We can see the step from the edge.",
       "choices": [
         {
           "text": "Stand at the edge",
           "next": "e1",
-          "cowboy": "Edge it is. We can still see the middle from here.",
+          "cowboy": "Edge it is. We keep back in the dark and watch the middle.",
+          "requiresItem": false,
           "commitment": { "key": "lamp", "lean": "triumphant", "echo": "You stayed off the middle.", "heed": "took" }
         },
         {
@@ -148,7 +149,7 @@
         {
           "text": "Answer with the pass",
           "next": "g1",
-          "cowboy": "Pass is out. We're off to the side of the call.",
+          "cowboy": "Pass is out. Guard waves us aside from the call.",
           "requiresItem": true,
           "commitment": { "key": "lamp", "lean": "indifferent", "echo": "You left the lamp and stood aside.", "heed": "took" }
         }

@@ -480,6 +480,7 @@ describe("branching story — commitment graph", () => {
     expect(v.findings.some((f) => f.code === "heed")).toBe(false);
     expect(v.findings.some((f) => f.code === "item")).toBe(false);
     expect(v.findings.some((f) => f.code === "blueprint")).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
   });
 
@@ -637,7 +638,8 @@ describe("branching story — commitment graph", () => {
     const story = cloneStory(commitmentStory);
     delete story.item;
     const climax = story.passages.find((p) => p.id === "climax")!;
-    climax.choices = climax.choices!.filter((c) => !c.requiresItem);
+    climax.choices = climax.choices!.filter((c) => c.requiresItem !== true);
+    for (const c of climax.choices) delete c.requiresItem;
     for (const p of story.passages) {
       for (const c of p.choices ?? []) delete c.itemAction;
     }
@@ -674,6 +676,60 @@ describe("branching story — commitment graph", () => {
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "blueprint" && /cannot reach resolveEnding/.test(f.message))).toBe(true);
   });
+
+  it("a story where each split's next choice point has a unique option passes", () => {
+    const v = validateStory(commitmentStory);
+    expect(v.playable, JSON.stringify(v.findings)).toBe(true);
+    expect(v.findings.some((f) => f.code === "diverge-options")).toBe(false);
+  });
+
+  it("a fuse whose two branches offer the same three button texts fails", () => {
+    const story = cloneStory(commitmentStory);
+    const c1 = story.passages.find((p) => p.id === "c1")!;
+    const d1 = story.passages.find((p) => p.id === "d1")!;
+    c1.choices = [
+      { text: "Keep walking", next: "c2", cowboy: "On we go. Same boards under us." },
+      { text: "Take the side street", next: "c2", cowboy: "Side street it is. Quiet enough." },
+      { text: "Wait by the post", next: "c2", cowboy: "Post holds steady. So do we." },
+    ];
+    d1.choices = [
+      { text: "Keep walking", next: "d2", cowboy: "On we go. Same dock under us." },
+      { text: "Take the side street", next: "d2", cowboy: "Side street it is. Quiet enough." },
+      { text: "Wait by the post", next: "d2", cowboy: "Post holds steady. So do we." },
+    ];
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /fuse/i.test(f.message))).toBe(true);
+  });
+
+  it("an item split whose empty path only loses a button and gains nothing fails", () => {
+    const story = cloneStory(commitmentStory);
+    const climax = story.passages.find((p) => p.id === "climax")!;
+    delete climax.choices!.find((c) => c.text === "Stand at the edge")!.requiresItem;
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /item/i.test(f.message))).toBe(true);
+  });
+
+  it("an early commitment whose two branches offer identical button texts fails", () => {
+    const story = cloneStory(commitmentStory);
+    const a1 = story.passages.find((p) => p.id === "a1")!;
+    const b1 = story.passages.find((p) => p.id === "b1")!;
+    b1.choices = a1.choices!.map((c) => ({ ...c, next: "b2" }));
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /early/i.test(f.message))).toBe(true);
+  });
+
+  it("a climax commitment whose took and ignored branches offer identical button texts fails", () => {
+    const story = cloneStory(commitmentStory);
+    const e1 = story.passages.find((p) => p.id === "e1")!;
+    const f1 = story.passages.find((p) => p.id === "f1")!;
+    f1.choices = e1.choices!.map((c) => ({ ...c, next: "f2" }));
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /climax/i.test(f.message))).toBe(true);
+  });
 });
 
 describe("branching player — commitment tally, echoes, and choice labels", () => {
@@ -699,7 +755,7 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
@@ -714,12 +770,12 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Keep walking");
-    clickChoice(utils, "Enter the square");
+    clickChoice(utils, "Step onto the lower deck");
+    clickChoice(utils, "Step off at the square landing");
     const warning = utils.container.querySelector("[data-slot='tex-warning']");
     const choice = utils.container.querySelector("[data-slot='choice']");
     expect(warning?.textContent).toContain("Don't stand in the middle when they call for the lamp.");
@@ -736,37 +792,39 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Keep walking");
-    clickChoice(utils, "Enter the square");
+    clickChoice(utils, "Step onto the lower deck");
+    clickChoice(utils, "Step off at the square landing");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
     expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(true);
+    expect(labels.some((l) => l.includes("Step into the middle"))).toBe(true);
     expect(labels.some((l) => l.includes("Answer with the pass"))).toBe(false);
   });
 
-  it("a playthrough that takes the item sees the requiresItem button", () => {
+  it("a playthrough that takes the item sees the requiresItem button and not the empty-handed fallback", () => {
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Pick up the pass");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Keep walking");
-    clickChoice(utils, "Enter the square");
+    clickChoice(utils, "Step onto the lower deck");
+    clickChoice(utils, "Step off at the square landing");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
     expect(labels.some((l) => l.includes("Answer with the pass"))).toBe(true);
-    expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(true);
+    expect(labels.some((l) => l.includes("Step into the middle"))).toBe(true);
+    expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(false);
   });
 
   it("an unanswered question still renders its story choices", () => {
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     expect(utils.container.textContent).toContain("Who holds the lamp at the gate?");
     expect(utils.container.textContent).not.toContain("Answer the question above to continue");
@@ -778,12 +836,12 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     const utils = render(<BranchingPlayer story={commitmentStory} />);
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
-    clickChoice(utils, "Walk the lane");
+    clickChoice(utils, "Feel along the fence");
     clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Keep walking");
-    clickChoice(utils, "Enter the square");
+    clickChoice(utils, "Step onto the lower deck");
+    clickChoice(utils, "Step off at the square landing");
     clickChoice(utils, "Stand at the edge");
     clickChoice(utils, "Step into the light");
     clickChoice(utils, "Stand in the square");

@@ -51,7 +51,7 @@ export interface BranchingChoice {
   commitment?: ChoiceCommitment;
   /** "take" means the player now holds story.item. "give" and "lose" mean they do not. */
   itemAction?: ItemAction;
-  /** Offered only while the player holds story.item. The button text does not say so. */
+  /** true: offered only while holding story.item. false: offered only while NOT holding it. */
   requiresItem?: boolean;
 }
 
@@ -324,7 +324,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint";
+      | "diverge" | "diverge-options" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint";
   message: string;
 }
 
@@ -434,6 +434,7 @@ export function validateStory(data: unknown): StoryValidation {
   checkHeed(s, err);
   checkItem(s, byId, err);
   checkBlueprint(s, byId, err);
+  checkDivergeOptions(s, byId, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
 
@@ -496,12 +497,29 @@ function checkCommitmentMoment(
   if (keys.size !== 1 || keys.has("")) {
     err("commitment", `${p.id}: sibling commitment options must share one non-empty key`);
   }
-  if (committed.length < 2 || committed.length > 3) {
-    err("commitment", `${p.id}: a commitment moment has ${committed.length} option(s); need 2 or 3`);
-  }
-  const leans = committed.map((c) => c.commitment?.lean);
-  if (new Set(leans).size !== leans.length || leans.some((l) => !isEndingLean(l))) {
-    err("commitment", `${p.id}: commitment options must have different leans`);
+  const hasItemPair =
+    committed.some((c) => c?.requiresItem === true) &&
+    committed.some((c) => c?.requiresItem === false);
+  if (hasItemPair) {
+    const heldSlice = committed.filter((c) => c?.requiresItem !== false);
+    const emptySlice = committed.filter((c) => c?.requiresItem !== true);
+    for (const slice of [heldSlice, emptySlice]) {
+      if (slice.length < 2 || slice.length > 3) {
+        err("commitment", `${p.id}: a commitment moment has ${slice.length} visible option(s); need 2 or 3`);
+      }
+      const sliceLeans = slice.map((c) => c.commitment?.lean);
+      if (new Set(sliceLeans).size !== sliceLeans.length || sliceLeans.some((l) => !isEndingLean(l))) {
+        err("commitment", `${p.id}: commitment options must have different leans`);
+      }
+    }
+  } else {
+    if (committed.length < 2 || committed.length > 3) {
+      err("commitment", `${p.id}: a commitment moment has ${committed.length} option(s); need 2 or 3`);
+    }
+    const leans = committed.map((c) => c.commitment?.lean);
+    if (new Set(leans).size !== leans.length || leans.some((l) => !isEndingLean(l))) {
+      err("commitment", `${p.id}: commitment options must have different leans`);
+    }
   }
   const nexts = committed.map((c) => c.next);
   if (new Set(nexts).size !== nexts.length) {
@@ -713,6 +731,9 @@ function checkItem(
     if (choices.length > 0 && choices.every((c) => c?.requiresItem === true)) {
       err("item", `${p.id}: every choice requires the item`);
     }
+    if (choices.length > 0 && choices.every((c) => c?.requiresItem === false)) {
+      err("item", `${p.id}: every choice requires not holding the item`);
+    }
   }
 
   const arrival = new Map<string, Set<boolean>>();
@@ -730,6 +751,7 @@ function checkItem(
     arrival.set(id, states);
     for (const c of p.choices ?? []) {
       if (c?.requiresItem === true && !holding) continue;
+      if (c?.requiresItem === false && holding) continue;
       let nextHolding = holding;
       if (c?.itemAction === "take") nextHolding = true;
       else if (c?.itemAction === "give" || c?.itemAction === "lose") nextHolding = false;
@@ -1042,6 +1064,242 @@ function checkBlueprint(
           ? `${w.id}: texWarning appears after the climax commitment`
           : `${w.id}: texWarning must be on the passage leading into the climax commitment, not earlier`,
       );
+    }
+  }
+}
+
+function nextChoicePassage(
+  byId: Map<string, BranchingPassage>,
+  startId: string,
+): BranchingPassage | undefined {
+  if (typeof startId !== "string" || !byId.has(startId)) return undefined;
+  const p = byId.get(startId)!;
+  if (p.resolveEnding === true || isEnding(p)) return undefined;
+  if ((p.choices?.length ?? 0) > 0) return p;
+  return undefined;
+}
+
+function visibleChoicesFor(choices: BranchingChoice[], holding?: boolean): BranchingChoice[] {
+  if (holding === true) return choices.filter((c) => c?.requiresItem !== false);
+  if (holding === false) return choices.filter((c) => c?.requiresItem !== true);
+  return choices;
+}
+
+function choiceTextSet(choices: BranchingChoice[]): Set<string> {
+  const out = new Set<string>();
+  for (const c of choices) {
+    const t = typeof c?.text === "string" ? c.text.trim() : "";
+    if (t) out.add(t);
+  }
+  return out;
+}
+
+// Each of the four load-bearing splits (early commitment, fuse, carried item,
+// climax heed) must diverge in the next decision's choice texts — not only in
+// prose, and not by merely hiding a requiresItem option on the empty path
+// without a replacement option. Legacy stories without commitments stay exempt.
+function checkDivergeOptions(
+  story: BranchingStory,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const hasCommitments = story.passages.some((p) =>
+    (p?.choices ?? []).some((c) => c?.commitment != null),
+  );
+  if (!hasCommitments) return;
+
+  const reported = new Set<string>();
+  const fail = (message: string) => {
+    if (reported.has(message)) return;
+    reported.add(message);
+    err("diverge-options", message);
+  };
+
+  const compareChoiceLists = (
+    label: string,
+    choicesA: BranchingChoice[],
+    choicesB: BranchingChoice[],
+  ): void => {
+    const setA = choiceTextSet(choicesA);
+    const setB = choiceTextSet(choicesB);
+    if (setA.size === 0 || setB.size === 0) return;
+    const aSubB = [...setA].every((t) => setB.has(t));
+    const bSubA = [...setB].every((t) => setA.has(t));
+    if (aSubB && bSubA) {
+      fail(`${label}: sibling branches offer the same choice options`);
+      return;
+    }
+    if (bSubA) {
+      const extras = choicesA.filter((c) => {
+        const t = typeof c?.text === "string" ? c.text.trim() : "";
+        return t && !setB.has(t);
+      });
+      if (extras.length > 0 && extras.every((c) => c?.requiresItem === true)) {
+        fail(`${label}: empty side is a subset of holding side and extra options are all requiresItem with no replacement`);
+      } else {
+        fail(`${label}: one branch offers only a subset of its sibling's choice options`);
+      }
+      return;
+    }
+    if (aSubB) {
+      const extras = choicesB.filter((c) => {
+        const t = typeof c?.text === "string" ? c.text.trim() : "";
+        return t && !setA.has(t);
+      });
+      if (extras.length > 0 && extras.every((c) => c?.requiresItem === true)) {
+        fail(`${label}: empty side is a subset of holding side and extra options are all requiresItem with no replacement`);
+      } else {
+        fail(`${label}: one branch offers only a subset of its sibling's choice options`);
+      }
+    }
+  };
+
+  const compareBranchPair = (
+    label: string,
+    cA: BranchingChoice,
+    cB: BranchingChoice,
+  ): void => {
+    const pA = nextChoicePassage(byId, cA.next);
+    const pB = nextChoicePassage(byId, cB.next);
+    if (!pA || !pB) return;
+    const holdA = cA.requiresItem === true ? true : cA.requiresItem === false ? false : undefined;
+    const holdB = cB.requiresItem === true ? true : cB.requiresItem === false ? false : undefined;
+    const listA = visibleChoicesFor(pA.choices ?? [], holdA);
+    const listB = visibleChoicesFor(pB.choices ?? [], holdB);
+    compareChoiceLists(`${label} (${pA.id} vs ${pB.id})`, listA, listB);
+    if (holdA === undefined && holdB === undefined) {
+      const hasGated =
+        (pA.choices ?? []).some((c) => c?.requiresItem != null) ||
+        (pB.choices ?? []).some((c) => c?.requiresItem != null);
+      if (hasGated) {
+        compareChoiceLists(
+          `${label} without item (${pA.id} vs ${pB.id})`,
+          visibleChoicesFor(pA.choices ?? [], false),
+          visibleChoicesFor(pB.choices ?? [], false),
+        );
+      }
+    }
+  };
+
+  for (const p of story.passages) {
+    if (!p?.id) continue;
+    const committed = (p.choices ?? []).filter((c) => c?.commitment != null);
+    if (committed.length < 2) continue;
+    const hasTiming = committed.some((c) => c.commitment?.timing != null);
+    const hasHeed = committed.some((c) => c.commitment?.heed != null);
+
+    // 1. Early commitment — companion still here vs gone.
+    if (!hasTiming && !hasHeed) {
+      for (let i = 0; i < committed.length; i++) {
+        for (let j = i + 1; j < committed.length; j++) {
+          compareBranchPair(`early (${p.id})`, committed[i], committed[j]);
+        }
+      }
+    }
+
+    // 2. Fuse — made-it vs missed-it.
+    if (hasTiming) {
+      const made = committed.filter((c) => c.commitment?.timing === "made-it");
+      const missed = committed.filter((c) => c.commitment?.timing === "missed-it");
+      for (const m of made) {
+        for (const x of missed) {
+          compareBranchPair(`fuse (${p.id})`, m, x);
+        }
+      }
+    }
+
+    // 4. Climax heed — took vs ignored.
+    if (hasHeed) {
+      const took = committed.filter((c) => c.commitment?.heed === "took");
+      const ignored = committed.filter((c) => c.commitment?.heed === "ignored");
+      for (const t of took) {
+        for (const x of ignored) {
+          compareBranchPair(`climax (${p.id})`, t, x);
+        }
+      }
+    }
+  }
+
+  // 3. Item — path that took it vs path that did not, at the first later choice
+  // point where requiresItem is offered.
+  if (!byId.has(story.start) || !story.item) return;
+
+  const arrival = new Map<string, Set<boolean>>();
+  const seenAll = new Set<string>();
+  const allQueue: { id: string; holding: boolean }[] = [{ id: story.start, holding: false }];
+  while (allQueue.length) {
+    const { id, holding } = allQueue.shift()!;
+    const mark = `${id}:${holding ? 1 : 0}`;
+    if (seenAll.has(mark)) continue;
+    seenAll.add(mark);
+    const p = byId.get(id);
+    if (!p) continue;
+    const states = arrival.get(id) ?? new Set<boolean>();
+    states.add(holding);
+    arrival.set(id, states);
+    for (const c of p.choices ?? []) {
+      if (c?.requiresItem === true && !holding) continue;
+      if (c?.requiresItem === false && holding) continue;
+      let nextHolding = holding;
+      if (c?.itemAction === "take") nextHolding = true;
+      else if (c?.itemAction === "give" || c?.itemAction === "lose") nextHolding = false;
+      if (typeof c?.next === "string" && byId.has(c.next)) {
+        allQueue.push({ id: c.next, holding: nextHolding });
+      }
+    }
+  }
+
+  const firstRequiresItemIds = new Set<string>();
+  const seenFirst = new Set<string>();
+  const firstQueue: { id: string; holding: boolean }[] = [{ id: story.start, holding: false }];
+  while (firstQueue.length) {
+    const { id, holding } = firstQueue.shift()!;
+    const mark = `${id}:${holding ? 1 : 0}`;
+    if (seenFirst.has(mark)) continue;
+    seenFirst.add(mark);
+    const p = byId.get(id);
+    if (!p) continue;
+    if (holding && (p.choices ?? []).some((c) => c?.requiresItem === true)) {
+      firstRequiresItemIds.add(id);
+      continue;
+    }
+    for (const c of p.choices ?? []) {
+      if (c?.requiresItem === true && !holding) continue;
+      if (c?.requiresItem === false && holding) continue;
+      let nextHolding = holding;
+      if (c?.itemAction === "take") nextHolding = true;
+      else if (c?.itemAction === "give" || c?.itemAction === "lose") nextHolding = false;
+      if (typeof c?.next === "string" && byId.has(c.next)) {
+        firstQueue.push({ id: c.next, holding: nextHolding });
+      }
+    }
+  }
+
+  for (const id of firstRequiresItemIds) {
+    const p = byId.get(id);
+    if (!p) continue;
+    const states = arrival.get(id);
+    const heldChoices = visibleChoicesFor(p.choices ?? [], true);
+    if (states?.has(false)) {
+      const emptyChoices = visibleChoicesFor(p.choices ?? [], false);
+      compareChoiceLists(`item (${p.id})`, heldChoices, emptyChoices);
+    } else {
+      // Separate passages: compare against empty-path sibling choice points from take splits.
+      for (const sp of story.passages) {
+        const takes = (sp.choices ?? []).filter((c) => c?.itemAction === "take");
+        const leaves = (sp.choices ?? []).filter((c) => c?.itemAction !== "take" && c?.requiresItem !== true);
+        if (takes.length === 0 || leaves.length === 0) continue;
+        for (const cLeave of leaves) {
+          const pEmpty = nextChoicePassage(byId, cLeave.next);
+          if (pEmpty) {
+            compareChoiceLists(
+              `item (${p.id} vs ${pEmpty.id})`,
+              heldChoices,
+              visibleChoicesFor(pEmpty.choices ?? [], false),
+            );
+          }
+        }
+      }
     }
   }
 }
