@@ -326,7 +326,7 @@ export interface StoryFinding {
   code: "root" | "passages" | "start" | "no-start" | "dup-id" | "dead-end"
       | "dangling-next" | "unreachable" | "trap-no-ending" | "no-ending" | "shape"
       | "fact-gate" | "ending-state" | "cowboy" | "choice-count" | "commitment"
-      | "diverge" | "diverge-options" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint" | "length";
+      | "diverge" | "diverge-options" | "texture" | "resolve-ending" | "companion" | "ending-coverage" | "timing" | "heed" | "item" | "blueprint" | "length";
   message: string;
 }
 
@@ -437,6 +437,7 @@ export function validateStory(data: unknown): StoryValidation {
   checkItem(s, byId, err);
   checkBlueprint(s, byId, err);
   checkDivergeOptions(s, byId, err);
+  checkTextureChoices(s, byId, err);
   checkLength(s, err);
 
   if (!s.passages.some((p) => isEnding(p))) err("no-ending", "the story has no ending passage");
@@ -533,21 +534,28 @@ function checkCommitmentMoment(
       err("commitment", `${p.id}: commitment echo must be a non-empty sentence`);
     }
   }
-  // Hop 1 is the branch's opening passage (the choice's next). Hop 2 is the
-  // passage after that. Those two stay private. Hop 3 may rejoin the spine.
+  // Hop 1 is the branch's private decision passage (the choice's next). Each
+  // branch must offer its own choice passage, must not step into a sibling's
+  // opening passage, and must rejoin after that decision rather than staying
+  // apart for the rest of the story.
   const opens = nexts.filter((id) => byId.has(id));
   const near = opens.map((id) => ball(byId, id, 1));
-  const mid = opens.map((id) => ball(byId, id, 2));
+  const reach2 = opens.map((id) => ball(byId, id, 2));
   for (let i = 0; i < opens.length; i++) {
-    if (near[i].size < 2) {
-      err("diverge", `${p.id}: branch "${opens[i]}" ends before two passages`);
+    const openP = byId.get(opens[i]);
+    if (!openP || openP.resolveEnding === true || isEnding(openP) || (openP.choices?.length ?? 0) === 0) {
+      err("diverge", `${p.id}: branch "${opens[i]}" must lead to a passage with choices`);
     }
     for (let j = i + 1; j < opens.length; j++) {
-      for (const node of near[i]) {
-        if (mid[j].has(node)) err("diverge", `${p.id}: branches share "${node}" before hop 3`);
+      if (near[i].has(opens[j])) {
+        err("diverge", `${p.id}: branch "${opens[i]}" steps directly into sibling "${opens[j]}"`);
       }
-      for (const node of near[j]) {
-        if (node !== opens[j] && mid[i].has(node)) err("diverge", `${p.id}: branches share "${node}" before hop 3`);
+      if (near[j].has(opens[i])) {
+        err("diverge", `${p.id}: branch "${opens[j]}" steps directly into sibling "${opens[i]}"`);
+      }
+      const rejoins = [...reach2[i]].some((node) => node !== opens[i] && node !== opens[j] && reach2[j].has(node));
+      if (!rejoins) {
+        err("diverge", `${p.id}: branches "${opens[i]}" and "${opens[j]}" must rejoin after their decision`);
       }
     }
   }
@@ -1097,10 +1105,18 @@ function choiceTextSet(choices: BranchingChoice[]): Set<string> {
   return out;
 }
 
-// Each of the four load-bearing splits (early commitment, fuse, carried item,
-// climax heed) must diverge in the next decision's choice texts — not only in
-// prose, and not by merely hiding a requiresItem option on the empty path
-// without a replacement option. Legacy stories without commitments stay exempt.
+function firstSentence(text: unknown): string {
+  if (typeof text !== "string") return "";
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  const match = trimmed.match(/^[^.!?]+[.!?]?/);
+  return (match ? match[0] : trimmed).replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// Each of the four load-bearing splits (early commitment, fuse, item take-or-not,
+// climax heed) must lead on each side to a choice passage with a different first
+// sentence and at least one choice text the other side lacks, then rejoin.
+// Legacy stories without commitments stay exempt.
 function checkDivergeOptions(
   story: BranchingStory,
   byId: Map<string, BranchingPassage>,
@@ -1161,12 +1177,39 @@ function checkDivergeOptions(
     label: string,
     cA: BranchingChoice,
     cB: BranchingChoice,
+    forceHoldA?: boolean,
+    forceHoldB?: boolean,
   ): void => {
+    if (typeof cA?.next !== "string" || typeof cB?.next !== "string") return;
+    if (!byId.has(cA.next) || !byId.has(cB.next)) return;
+    if (cA.next === cB.next) {
+      fail(`${label}: split choices share next passage "${cA.next}"`);
+      return;
+    }
     const pA = nextChoicePassage(byId, cA.next);
     const pB = nextChoicePassage(byId, cB.next);
-    if (!pA || !pB) return;
-    const holdA = cA.requiresItem === true ? true : cA.requiresItem === false ? false : undefined;
-    const holdB = cB.requiresItem === true ? true : cB.requiresItem === false ? false : undefined;
+    if (!pA) {
+      fail(`${label}: branch "${cA.next}" must have choices`);
+      return;
+    }
+    if (!pB) {
+      fail(`${label}: branch "${cB.next}" must have choices`);
+      return;
+    }
+    const sentA = firstSentence(pA.text);
+    const sentB = firstSentence(pB.text);
+    if (!sentA || !sentB || sentA === sentB) {
+      fail(`${label} (${pA.id} vs ${pB.id}): first sentence of both branch passages is identical`);
+    }
+    const reachA = ball(byId, pA.id, 2);
+    const reachB = ball(byId, pB.id, 2);
+    const rejoins = [...reachA].some((node) => node !== pA.id && node !== pB.id && reachB.has(node));
+    if (!rejoins) {
+      fail(`${label} (${pA.id} vs ${pB.id}): branches must rejoin after their decision`);
+    }
+
+    const holdA = forceHoldA ?? (cA.requiresItem === true ? true : cA.requiresItem === false ? false : undefined);
+    const holdB = forceHoldB ?? (cB.requiresItem === true ? true : cB.requiresItem === false ? false : undefined);
     const listA = visibleChoicesFor(pA.choices ?? [], holdA);
     const listB = visibleChoicesFor(pB.choices ?? [], holdB);
     compareChoiceLists(`${label} (${pA.id} vs ${pB.id})`, listA, listB);
@@ -1186,45 +1229,59 @@ function checkDivergeOptions(
 
   for (const p of story.passages) {
     if (!p?.id) continue;
-    const committed = (p.choices ?? []).filter((c) => c?.commitment != null);
-    if (committed.length < 2) continue;
-    const hasTiming = committed.some((c) => c.commitment?.timing != null);
-    const hasHeed = committed.some((c) => c.commitment?.heed != null);
+    const choices = p.choices ?? [];
+    const committed = choices.filter((c) => c?.commitment != null);
 
-    // 1. Early commitment — companion still here vs gone.
-    if (!hasTiming && !hasHeed) {
-      for (let i = 0; i < committed.length; i++) {
-        for (let j = i + 1; j < committed.length; j++) {
-          compareBranchPair(`early (${p.id})`, committed[i], committed[j]);
+    if (committed.length >= 2) {
+      const hasTiming = committed.some((c) => c.commitment?.timing != null);
+      const hasHeed = committed.some((c) => c.commitment?.heed != null);
+
+      // 1. Early commitment — companion still here vs gone.
+      if (!hasTiming && !hasHeed) {
+        for (let i = 0; i < committed.length; i++) {
+          for (let j = i + 1; j < committed.length; j++) {
+            compareBranchPair(`early (${p.id})`, committed[i], committed[j]);
+          }
+        }
+      }
+
+      // 2. Fuse — made-it vs missed-it.
+      if (hasTiming) {
+        const made = committed.filter((c) => c.commitment?.timing === "made-it");
+        const missed = committed.filter((c) => c.commitment?.timing === "missed-it");
+        for (const m of made) {
+          for (const x of missed) {
+            compareBranchPair(`fuse (${p.id})`, m, x);
+          }
+        }
+      }
+
+      // 4. Climax heed — took vs ignored.
+      if (hasHeed) {
+        const took = committed.filter((c) => c.commitment?.heed === "took");
+        const ignored = committed.filter((c) => c.commitment?.heed === "ignored");
+        for (const t of took) {
+          for (const x of ignored) {
+            compareBranchPair(`climax (${p.id})`, t, x);
+          }
         }
       }
     }
 
-    // 2. Fuse — made-it vs missed-it.
-    if (hasTiming) {
-      const made = committed.filter((c) => c.commitment?.timing === "made-it");
-      const missed = committed.filter((c) => c.commitment?.timing === "missed-it");
-      for (const m of made) {
-        for (const x of missed) {
-          compareBranchPair(`fuse (${p.id})`, m, x);
-        }
-      }
-    }
-
-    // 4. Climax heed — took vs ignored.
-    if (hasHeed) {
-      const took = committed.filter((c) => c.commitment?.heed === "took");
-      const ignored = committed.filter((c) => c.commitment?.heed === "ignored");
-      for (const t of took) {
-        for (const x of ignored) {
-          compareBranchPair(`climax (${p.id})`, t, x);
+    // 3a. Item take-or-not — holding the object vs not holding it.
+    const takes = choices.filter((c) => c?.itemAction === "take");
+    const nonTakes = choices.filter((c) => c && c.itemAction !== "take");
+    if (takes.length > 0 && nonTakes.length > 0) {
+      for (const cTake of takes) {
+        for (const cLeave of nonTakes) {
+          compareBranchPair(`item-take (${p.id})`, cTake, cLeave, true, false);
         }
       }
     }
   }
 
-  // 3. Item — path that took it vs path that did not, at the first later choice
-  // point where requiresItem is offered.
+  // 3b. Item gate — at the first later choice point where requiresItem is offered,
+  // the empty path must see a replacement option rather than a subset.
   if (!byId.has(story.start) || !story.item) return;
 
   const arrival = new Map<string, Set<boolean>>();
@@ -1286,21 +1343,46 @@ function checkDivergeOptions(
     if (states?.has(false)) {
       const emptyChoices = visibleChoicesFor(p.choices ?? [], false);
       compareChoiceLists(`item (${p.id})`, heldChoices, emptyChoices);
-    } else {
-      // Separate passages: compare against empty-path sibling choice points from take splits.
-      for (const sp of story.passages) {
-        const takes = (sp.choices ?? []).filter((c) => c?.itemAction === "take");
-        const leaves = (sp.choices ?? []).filter((c) => c?.itemAction !== "take" && c?.requiresItem !== true);
-        if (takes.length === 0 || leaves.length === 0) continue;
-        for (const cLeave of leaves) {
-          const pEmpty = nextChoicePassage(byId, cLeave.next);
-          if (pEmpty) {
-            compareChoiceLists(
-              `item (${p.id} vs ${pEmpty.id})`,
-              heldChoices,
-              visibleChoicesFor(pEmpty.choices ?? [], false),
-            );
-          }
+    }
+  }
+}
+
+// Every choice outside the four load-bearing decisions (the three commitments
+// and the item take-or-not split) is texture: its target passage must also be
+// reachable from each sibling choice within one hop.
+function checkTextureChoices(
+  story: BranchingStory,
+  byId: Map<string, BranchingPassage>,
+  err: (code: StoryFinding["code"], message: string) => void,
+): void {
+  const hasCommitments = story.passages.some((p) =>
+    (p?.choices ?? []).some((c) => c?.commitment != null),
+  );
+  if (!hasCommitments) return;
+
+  for (const p of story.passages) {
+    if (!p?.id || isEnding(p) || p.resolveEnding === true) continue;
+    const choices = p.choices ?? [];
+    if (choices.length < 2) continue;
+    const isCommitment = choices.some((c) => c?.commitment != null);
+    const isItemTakeSplit =
+      choices.some((c) => c?.itemAction === "take") &&
+      choices.some((c) => c && c.itemAction !== "take");
+    if (isCommitment || isItemTakeSplit) continue;
+
+    for (let i = 0; i < choices.length; i++) {
+      const c = choices[i];
+      if (!c || typeof c.next !== "string" || !byId.has(c.next)) continue;
+      for (let j = 0; j < choices.length; j++) {
+        if (i === j) continue;
+        const sib = choices[j];
+        if (!sib || typeof sib.next !== "string" || !byId.has(sib.next)) continue;
+        if (!ball(byId, sib.next, 1).has(c.next)) {
+          err(
+            "texture",
+            `${p.id}: texture choice "${c.text}" -> "${c.next}" is not reachable from sibling "${sib.next}" within one hop`,
+          );
+          break;
         }
       }
     }

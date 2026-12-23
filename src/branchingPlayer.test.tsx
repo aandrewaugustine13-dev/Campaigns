@@ -400,16 +400,16 @@ describe("branching story — commitment graph", () => {
     expect(v.findings.some((f) => f.code === "commitment" && /share next/.test(f.message))).toBe(true);
   });
 
-  it("branches that share a node on hop 1 fail validation", () => {
+  it("a branch that steps into its sibling's opening passage fails validation", () => {
     const story = cloneStory(commitmentStory);
     const b1 = story.passages.find((p) => p.id === "b1")!;
-    for (const c of b1.choices ?? []) c.next = "a2";
+    for (const c of b1.choices ?? []) c.next = "a1";
     const v = validateStory(story);
     expect(v.playable).toBe(false);
-    expect(v.findings.some((f) => f.code === "diverge" && /a2/.test(f.message))).toBe(true);
+    expect(v.findings.some((f) => f.code === "diverge" && /a1/.test(f.message))).toBe(true);
   });
 
-  it("branches that rejoin on hop 3 pass", () => {
+  it("branches that rejoin after their one different decision pass", () => {
     const v = validateStory(commitmentStory);
     expect(v.playable, JSON.stringify(v.findings)).toBe(true);
     expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
@@ -417,11 +417,11 @@ describe("branching story — commitment graph", () => {
 
   it("a non-ending passage with one choice fails validation", () => {
     const story = cloneStory(commitmentStory);
-    const a2 = story.passages.find((p) => p.id === "a2")!;
-    a2.choices = [a2.choices![0]];
+    const a1 = story.passages.find((p) => p.id === "a1")!;
+    a1.choices = [a1.choices![0]];
     const v = validateStory(story);
     expect(v.playable).toBe(false);
-    expect(v.findings.some((f) => f.code === "choice-count" && f.message.includes("a2"))).toBe(true);
+    expect(v.findings.some((f) => f.code === "choice-count" && f.message.includes("a1"))).toBe(true);
   });
 
   it("two broken and a later triumphant resolves to triumphant", () => {
@@ -477,6 +477,7 @@ describe("branching story — commitment graph", () => {
     expect(v.findings.some((f) => f.code === "item")).toBe(false);
     expect(v.findings.some((f) => f.code === "blueprint")).toBe(false);
     expect(v.findings.some((f) => f.code === "diverge-options")).toBe(false);
+    expect(v.findings.some((f) => f.code === "texture")).toBe(false);
     expect(v.findings.some((f) => f.code === "length")).toBe(false);
     expect(canPlayStory(story, v)).toBe(true);
   });
@@ -567,7 +568,7 @@ describe("branching story — commitment graph", () => {
     const climax = story.passages.find((p) => p.id === "climax")!;
     const warningText = climax.texWarning!;
     delete climax.texWarning;
-    for (const id of ["c2", "d2"]) {
+    for (const id of ["c1", "d1"]) {
       for (const c of story.passages.find((p) => p.id === id)!.choices ?? []) c.next = "pre-climax";
     }
     story.passages.splice(
@@ -667,8 +668,8 @@ describe("branching story — commitment graph", () => {
 
   it("a commitment branch that cannot reach resolveEnding fails blueprint validation", () => {
     const story = cloneStory(commitmentStory);
-    const g2 = story.passages.find((p) => p.id === "g2")!;
-    for (const c of g2.choices ?? []) c.next = "end-indifferent";
+    const g1 = story.passages.find((p) => p.id === "g1")!;
+    for (const c of g1.choices ?? []) c.next = "end-indifferent";
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "blueprint" && /cannot reach resolveEnding/.test(f.message))).toBe(true);
@@ -685,14 +686,14 @@ describe("branching story — commitment graph", () => {
     const c1 = story.passages.find((p) => p.id === "c1")!;
     const d1 = story.passages.find((p) => p.id === "d1")!;
     c1.choices = [
-      { text: "Keep walking", next: "c2", cowboy: "On we go. Same boards under us." },
-      { text: "Take the side street", next: "c2", cowboy: "Side street it is. Quiet enough." },
-      { text: "Wait by the post", next: "c2", cowboy: "Post holds steady. So do we." },
+      { text: "Keep walking", next: "climax", cowboy: "On we go. Same boards under us." },
+      { text: "Take the side street", next: "climax", cowboy: "Side street it is. Quiet enough." },
+      { text: "Wait by the post", next: "climax", cowboy: "Post holds steady. So do we." },
     ];
     d1.choices = [
-      { text: "Keep walking", next: "d2", cowboy: "On we go. Same dock under us." },
-      { text: "Take the side street", next: "d2", cowboy: "Side street it is. Quiet enough." },
-      { text: "Wait by the post", next: "d2", cowboy: "Post holds steady. So do we." },
+      { text: "Keep walking", next: "climax", cowboy: "On we go. Same dock under us." },
+      { text: "Take the side street", next: "climax", cowboy: "Side street it is. Quiet enough." },
+      { text: "Wait by the post", next: "climax", cowboy: "Post holds steady. So do we." },
     ];
     const v = validateStory(story);
     expect(v.playable).toBe(false);
@@ -712,7 +713,7 @@ describe("branching story — commitment graph", () => {
     const story = cloneStory(commitmentStory);
     const a1 = story.passages.find((p) => p.id === "a1")!;
     const b1 = story.passages.find((p) => p.id === "b1")!;
-    b1.choices = a1.choices!.map((c) => ({ ...c, next: "b2" }));
+    b1.choices = a1.choices!.map((c) => ({ ...c, next: "spine" }));
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "diverge-options" && /early/i.test(f.message))).toBe(true);
@@ -722,94 +723,98 @@ describe("branching story — commitment graph", () => {
     const story = cloneStory(commitmentStory);
     const e1 = story.passages.find((p) => p.id === "e1")!;
     const f1 = story.passages.find((p) => p.id === "f1")!;
-    f1.choices = e1.choices!.map((c) => ({ ...c, next: "f2" }));
+    f1.choices = e1.choices!.map((c) => ({ ...c, next: "resolve" }));
     const v = validateStory(story);
     expect(v.playable).toBe(false);
     expect(v.findings.some((f) => f.code === "diverge-options" && /climax/i.test(f.message))).toBe(true);
   });
 
+  it("a split whose two branch passages share the same first sentence fails", () => {
+    const story = cloneStory(commitmentStory);
+    story.passages.find((p) => p.id === "a1")!.text = "The lane ahead is quiet. Mara stayed behind the shut gate.";
+    story.passages.find((p) => p.id === "b1")!.text = "The lane ahead is quiet. Mara walks beside you with the lamp.";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /first sentence/i.test(f.message))).toBe(true);
+  });
+
+  it("an item take-or-not split that shares next or first sentence fails", () => {
+    const story = cloneStory(commitmentStory);
+    const spine = story.passages.find((p) => p.id === "spine")!;
+    spine.choices![0].next = "took-pass";
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "diverge-options" && /item-take/i.test(f.message))).toBe(true);
+  });
+
+  it("a texture choice whose target is not reachable from its sibling within one hop fails", () => {
+    const story = cloneStory(commitmentStory);
+    const start = story.passages.find((p) => p.id === "start")!;
+    start.choices![0].next = "detour-a";
+    start.choices![1].next = "detour-b";
+    story.passages.splice(1, 0,
+      {
+        id: "detour-a",
+        text: "You rattle the cold iron latch.",
+        choices: [
+          { text: "Push harder", next: "gate", cowboy: "Still stuck. Let's look closer." },
+          { text: "Step back", next: "gate", cowboy: "Iron holds. Let's check the gap." },
+        ],
+      },
+      {
+        id: "detour-b",
+        text: "You peer between the iron bars.",
+        choices: [
+          { text: "Squint up the road", next: "gate", cowboy: "Watch is moving. Here's our shot." },
+          { text: "Check the latch", next: "gate", cowboy: "Latch is loose. Let's try it." },
+        ],
+      },
+    );
+    const v = validateStory(story);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "texture")).toBe(true);
+  });
+
   it("a 20-passage blueprint story passes", () => {
-    const cow = "We keep moving. Seen this turn before.";
-    const twenty: BranchingStory = {
-      title: "Twenty",
-      protagonist: "Ned",
-      companion: { name: "Mara", role: "sister" },
-      item: { id: "pass", name: "pass" },
-      scope: "span",
-      start: "open",
-      passages: [
-        {
-          id: "open",
-          text: "You are Ned, a dock runner. Mara waits by the shut gate, and a paper pass sits on the sill.",
-          companion: { name: "Mara", role: "sister" },
-          choices: [
-            { text: "Leave the pass", next: "early", cowboy: cow },
-            { text: "Pick up the pass", next: "early", cowboy: cow, itemAction: "take" },
-          ],
-        },
-        {
-          id: "early",
-          text: "The latch gives an inch for one of you.",
-          choices: [
-            { text: "Leave Mara behind", next: "a1", cowboy: cow, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
-            { text: "Pull Mara through", next: "b1", cowboy: cow, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
-          ],
-        },
-        { id: "a1", text: "The lane is dark without her.", choices: [{ text: "Feel the fence", next: "a2", cowboy: cow }, { text: "Cross the yard", next: "a2", cowboy: cow }] },
-        { id: "a2", text: "Shuttered windows line the alley.", choices: [{ text: "Hug the wall", next: "fuse", cowboy: cow }, { text: "Duck the arch", next: "fuse", cowboy: cow }] },
-        { id: "b1", text: "Mara holds the lamp low.", choices: [{ text: "Shield her lamp", next: "b2", cowboy: cow }, { text: "Follow her light", next: "b2", cowboy: cow }] },
-        { id: "b2", text: "She spots the turn to the shed.", choices: [{ text: "Take the turn", next: "fuse", cowboy: cow }, { text: "Cut down the alley", next: "fuse", cowboy: cow }] },
-        {
-          id: "fuse",
-          text: "The shed doors are closing as the last boat casts off.",
-          choices: [
-            { text: "Slip inside the doors", next: "c1", cowboy: cow, commitment: { key: "boat", lean: "broken", echo: "You caught the last boat.", timing: "made-it" } },
-            { text: "Stay on the pier", next: "d1", cowboy: cow, commitment: { key: "boat", lean: "indifferent", echo: "You missed the last boat.", timing: "missed-it" } },
-          ],
-        },
-        { id: "c1", text: "You land on the lower deck.", choices: [{ text: "Grip the rail", next: "c2", cowboy: cow }, { text: "Stand by the hatch", next: "c2", cowboy: cow }] },
-        { id: "c2", text: "The boat pulls into the square landing.", choices: [{ text: "Step ashore", next: "climax", cowboy: cow }, { text: "Climb the steps", next: "climax", cowboy: cow }] },
-        { id: "d1", text: "The doors bolt shut in front of you.", choices: [{ text: "Walk the river wall", next: "d2", cowboy: cow }, { text: "Climb the side street", next: "d2", cowboy: cow }] },
-        { id: "d2", text: "You reach the square on foot.", choices: [{ text: "Enter by the market", next: "climax", cowboy: cow }, { text: "Circle the stalls", next: "climax", cowboy: cow }] },
-        {
-          id: "climax",
-          text: "Guards form a line across the middle of the square.",
-          texWarning: "Don't stand in the middle when they call the roll. We can watch from the edge.",
-          choices: [
-            { text: "Hold at the edge", next: "e1", cowboy: cow, commitment: { key: "roll", lean: "triumphant", echo: "You stayed at the edge.", heed: "took" } },
-            { text: "Walk into the middle", next: "f1", cowboy: cow, commitment: { key: "roll", lean: "broken", echo: "You stood in the middle.", heed: "ignored" } },
-          ],
-        },
-        { id: "e1", text: "You watch the line from the shadow.", choices: [{ text: "Crouch by the post", next: "e2", cowboy: cow }, { text: "Back toward the arch", next: "e2", cowboy: cow }] },
-        {
-          id: "e2",
-          text: "A sentry checks papers at the side arch; the drain beside him drops to the lane.",
-          choices: [
-            { text: "Show the pass", next: "resolve", cowboy: cow, requiresItem: true },
-            { text: "Crawl through the drain", next: "resolve", cowboy: cow, requiresItem: false },
-            { text: "Wait out the roll", next: "resolve", cowboy: cow },
-          ],
-        },
-        { id: "f1", text: "The line closes around you.", choices: [{ text: "Keep your head down", next: "f2", cowboy: cow }, { text: "Step behind the cart", next: "f2", cowboy: cow }] },
-        { id: "f2", text: "The call moves down the row.", choices: [{ text: "Plant your feet", next: "resolve", cowboy: cow }, { text: "Face the steps", next: "resolve", cowboy: cow }] },
-        { id: "resolve", text: "The square quiets.", resolveEnding: true },
-        { id: "end-broken", text: "You walk home empty-handed.", ending: true, endingState: "broken", cowboyOutro: "Cost plenty. Another door's hummin' for us." },
-        { id: "end-indifferent", text: "You let the night pass.", ending: true, endingState: "indifferent", cowboyOutro: "Slipped right through. Next road's openin' for us." },
-        { id: "end-triumphant", text: "You keep the light.", ending: true, endingState: "triumphant", cowboyOutro: "Held onto what mattered. New door's openin' for us." },
-      ],
-    };
-    expect(twenty.passages).toHaveLength(20);
-    const v = validateStory(twenty);
+    const story = cloneStory(commitmentStory);
+    // commitmentStory is 18 passages; insert two spine encounters before mid -> 20 passages.
+    for (const id of ["left-pass", "took-pass"]) {
+      for (const c of story.passages.find((p) => p.id === id)!.choices ?? []) c.next = "spine-2";
+    }
+    story.passages.splice(
+      story.passages.findIndex((p) => p.id === "mid"),
+      0,
+      {
+        id: "spine-2",
+        text: "Watchmen march past the market pump with lanterns.",
+        choices: [
+          { text: "Duck behind the pump", next: "spine-3", cowboy: "Lanterns swing past. We stay out of sight." },
+          { text: "Wait under the awning", next: "spine-3", cowboy: "Boots echo off. Road's clear ahead." },
+        ],
+      },
+      {
+        id: "spine-3",
+        text: "The river bell rings once from the ferry shed.",
+        choices: [
+          { text: "Run for the shed", next: "mid", cowboy: "Bell means the rope's coming off. Move." },
+          { text: "Cut across the wharf", next: "mid", cowboy: "Boards are slick. Shed's right there." },
+        ],
+      },
+    );
+    expect(story.passages).toHaveLength(20);
+    const v = validateStory(story);
     expect(v.playable, JSON.stringify(v.findings)).toBe(true);
     expect(v.findings.filter((f) => f.level === "error")).toEqual([]);
   });
 
   it("a 30-passage story with commitments fails", () => {
     const story = cloneStory(commitmentStory);
-    const spine = story.passages.find((p) => p.id === "spine")!;
-    for (const c of spine.choices ?? []) c.next = "pad-1";
-    for (let k = 1; k <= 7; k++) {
-      const nextId = k < 7 ? `pad-${k + 1}` : "mid";
+    for (const id of ["left-pass", "took-pass"]) {
+      for (const c of story.passages.find((p) => p.id === id)!.choices ?? []) c.next = "pad-1";
+    }
+    const extra = 30 - story.passages.length;
+    for (let k = 1; k <= extra; k++) {
+      const nextId = k < extra ? `pad-${k + 1}` : "mid";
       story.passages.push({
         id: `pad-${k}`,
         text: `Padding passage ${k}.`,
@@ -828,6 +833,17 @@ describe("branching story — commitment graph", () => {
   it("a depth-scoped story over 18 passages fails", () => {
     const story = cloneStory(commitmentStory);
     story.scope = "depth";
+    for (const id of ["left-pass", "took-pass"]) {
+      for (const c of story.passages.find((p) => p.id === id)!.choices ?? []) c.next = "pad-depth";
+    }
+    story.passages.push({
+      id: "pad-depth",
+      text: "One extra scene past the depth cap.",
+      choices: [
+        { text: "Step left", next: "mid", cowboy: "One step too many. Let's move." },
+        { text: "Step right", next: "mid", cowboy: "Longer than it needs to be. Onward." },
+      ],
+    });
     expect(story.passages.length).toBeGreaterThan(18);
     const v = validateStory(story);
     expect(v.playable).toBe(false);
@@ -859,8 +875,8 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => (el.textContent ?? "") + (el.getAttribute("title") ?? ""));
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) expect(label.toLowerCase()).not.toMatch(/made-it|missed-it/);
@@ -874,10 +890,9 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Step onto the lower deck");
     clickChoice(utils, "Step off at the square landing");
     const warning = utils.container.querySelector("[data-slot='tex-warning']");
     const choice = utils.container.querySelector("[data-slot='choice']");
@@ -896,10 +911,9 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Step onto the lower deck");
     clickChoice(utils, "Step off at the square landing");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
     expect(labels.some((l) => l.includes("Stand at the edge"))).toBe(true);
@@ -912,10 +926,9 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Pick up the pass");
+    clickChoice(utils, "Pat the folded pass");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Step onto the lower deck");
     clickChoice(utils, "Step off at the square landing");
     const labels = [...utils.container.querySelectorAll("[data-slot='choice']")].map((el) => el.textContent ?? "");
     expect(labels.some((l) => l.includes("Answer with the pass"))).toBe(true);
@@ -928,7 +941,6 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     expect(utils.container.textContent).toContain("Who holds the lamp at the gate?");
     expect(utils.container.textContent).not.toContain("Answer the question above to continue");
     const choice = utils.getAllByRole("button").find((b) => (b.textContent ?? "").trim().endsWith("Go on toward the square")) as HTMLButtonElement;
@@ -940,13 +952,11 @@ describe("branching player — commitment tally, echoes, and choice labels", () 
     clickChoice(utils, "Try the gate latch");
     clickChoice(utils, "Leave Mara at the gate");
     clickChoice(utils, "Feel along the fence");
-    clickChoice(utils, "Keep to the wall");
     clickChoice(utils, "Go on toward the square");
+    clickChoice(utils, "Keep to the dark wall");
     clickChoice(utils, "Duck in before the doors shut");
-    clickChoice(utils, "Step onto the lower deck");
     clickChoice(utils, "Step off at the square landing");
     clickChoice(utils, "Stand at the edge");
-    clickChoice(utils, "Step into the light");
     clickChoice(utils, "Stand in the square");
 
     const text = utils.container.textContent ?? "";

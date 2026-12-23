@@ -44,9 +44,9 @@ function fork(next: string, a = "Take the lane", b = "Take the alley"): Branchin
 }
 
 // A minimal VALID story under the fixed blueprint: open (sets companion),
-// early commitment, item take on the spine before the fuse, fuse commitment,
+// early commitment, item take-or-not on the spine before the fuse, fuse commitment,
 // Tex warning leading into climax commitment (with requiresItem: true + requiresItem: false + unlocked),
-// distinct next-choice buttons on every split, two private passages per commitment branch,
+// one distinct choice passage per split with different first sentences, immediate texture rejoins,
 // shared resolveEnding, and three endings.
 function validStory(): BranchingStory {
   return {
@@ -61,33 +61,28 @@ function validStory(): BranchingStory {
         { text: "Leave Mara", next: "a1", cowboy: COW, commitment: { key: "gate", lean: "broken", echo: "You left Mara at the gate." } },
         { text: "Keep Mara", next: "b1", cowboy: COW, commitment: { key: "gate", lean: "triumphant", echo: "You kept Mara beside you." } },
       ] },
-      { id: "a1", text: "The lane is empty. Mara is not in it.", choices: fork("a2", "Feel the dark wall", "Cut across the ditch") },
-      { id: "a2", text: "A shuttered window. No lamp in it.", choices: fork("spine") },
-      { id: "b1", text: "Mara walks at your shoulder.", choices: fork("b2", "Follow Mara's lamp", "Ask Mara to watch the corner") },
-      { id: "b2", text: "Mara lifts the lamp at the corner.", choices: fork("spine") },
+      { id: "a1", text: "Mara stays behind the closed gate. The lane ahead is dark.", choices: fork("spine", "Feel the dark wall", "Cut across the ditch") },
+      { id: "b1", text: "Mara walks at your shoulder with the lamp. Her light shows the ruts.", choices: fork("spine", "Follow Mara's lamp", "Ask Mara to watch the corner") },
       { id: "spine", text: "A paper pass lies on the bench.", choices: [
-        { text: "Leave the pass", next: "fuse", cowboy: COW },
-        { text: "Take the pass", next: "fuse", cowboy: COW, itemAction: "take" },
+        { text: "Leave the pass", next: "no-pass", cowboy: COW },
+        { text: "Take the pass", next: "with-pass", cowboy: COW, itemAction: "take" },
       ] },
+      { id: "no-pass", text: "Your coat pocket is empty as you leave the bench.", choices: fork("fuse", "Keep to the hedge", "Hurry toward the pier") },
+      { id: "with-pass", text: "The paper pass rests inside your coat pocket.", choices: fork("fuse", "Button your coat", "Walk down to the pier") },
       { id: "fuse", text: "The ferry rope is slipping off the post.", choices: [
         { text: "Jump aboard", next: "f1", cowboy: COW, commitment: { key: "ferry", lean: "triumphant", echo: "You caught the ferry.", timing: "made-it" } },
         { text: "Stay on the pier", next: "m1", cowboy: COW, commitment: { key: "ferry", lean: "broken", echo: "You missed the ferry.", timing: "missed-it" } },
       ] },
-      { id: "f1", text: "You land on the deck.", choices: fork("f2", "Grip the ferry rail", "Duck behind the wheelhouse") },
-      { id: "f2", text: "The pier drops behind.", choices: fork("warn") },
-      { id: "m1", text: "The ferry pulls away without you.", choices: fork("m2", "Run the muddy towpath", "Climb the riverbank") },
-      { id: "m2", text: "You walk the bank toward the bridge.", choices: fork("warn") },
+      { id: "f1", text: "You stand on the ferry deck as it clears the pier.", choices: fork("warn", "Grip the ferry rail", "Duck behind the wheelhouse") },
+      { id: "m1", text: "You stand on the empty pier as the ferry pulls away.", choices: fork("warn", "Run the muddy towpath", "Climb the riverbank") },
       { id: "warn", text: "The rope on the bridge is taut. The pass lets you cross by the weir.", texWarning: "Don't be on the bridge when it starts. We can see it from the bank.", choices: [
         { text: "Stand on the bank", next: "t1", cowboy: COW, requiresItem: false, commitment: { key: "seat", lean: "triumphant", echo: "You stayed off the bridge.", heed: "took" } },
         { text: "Stay on the bridge", next: "i1", cowboy: COW, commitment: { key: "seat", lean: "broken", echo: "You were on it.", heed: "ignored" } },
         { text: "Show the pass", next: "p2", cowboy: COW, requiresItem: true, commitment: { key: "seat", lean: "indifferent", echo: "You crossed at the weir.", heed: "took" } },
       ] },
-      { id: "t1", text: "You are on the bank. The bridge is in front of you.", choices: fork("t2", "Brace against the willow", "Crouch by the reeds") },
-      { id: "t2", text: "The bank holds. You can see the bridge.", choices: fork("resolve") },
-      { id: "i1", text: "You are on the bridge. The bank is behind you.", choices: fork("i2", "Grab the bridge cable", "Drop to the planks") },
-      { id: "i2", text: "The bridge holds you. The bank is gone.", choices: fork("resolve") },
-      { id: "p2", text: "The watch waves you along the weir.", choices: fork("p3", "Cross the stone weir", "Wait by the sluice gate") },
-      { id: "p3", text: "You watch the bridge from the weir.", choices: fork("resolve") },
+      { id: "t1", text: "You stand on the river bank off the bridge.", choices: fork("resolve", "Brace against the willow", "Crouch by the reeds") },
+      { id: "i1", text: "You stand in the middle of the bridge planks.", choices: fork("resolve", "Grab the bridge cable", "Drop to the planks") },
+      { id: "p2", text: "The watch takes your pass and waves you onto the weir.", choices: fork("resolve", "Cross the stone weir", "Wait by the sluice gate") },
       { id: "resolve", text: "The square holds still.", resolveEnding: true },
       { id: "e1", text: "End A.", ending: true, endingState: "triumphant", cowboyOutro: "Held together, mostly. Door's hummin' again." },
       { id: "e2", text: "End B.", ending: true, endingState: "broken", cowboyOutro: "Some rides cost. Another one's openin'." },
@@ -114,15 +109,15 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
 
   it("the prompt forbids converging a load-bearing choice onto one next scene and locks the blueprint order and length caps", () => {
     expect(SYSTEM_PROMPT).not.toMatch(/MAY CONVERGE/);
-    expect(SYSTEM_PROMPT).not.toMatch(/30-50|15-30|substantial|richer/i);
+    expect(SYSTEM_PROMPT).not.toMatch(/30-50|15-30|substantial|richer|what they are allowed to do/i);
     expect(SYSTEM_PROMPT).toMatch(/THE BLUEPRINT/);
     expect(SYSTEM_PROMPT).toMatch(/1\. Open[\s\S]*2\. Early commitment[\s\S]*3\. Item[\s\S]*4\. Spine[\s\S]*5\. Fuse[\s\S]*6\. Tex warning[\s\S]*7\. Climax[\s\S]*8\. Resolve[\s\S]*9\. Endings/);
     expect(SYSTEM_PROMPT).toMatch(/16 to 22 passages/);
     expect(SYSTEM_PROMPT).toMatch(/12 to 16 passages/);
     expect(SYSTEM_PROMPT).toMatch(/let it breathe/);
-    expect(SYSTEM_PROMPT).toMatch(/The next decision on each branch must offer at least one button the other branch does not\. Rejoin only after that decision\./);
+    expect(SYSTEM_PROMPT).toMatch(/Only the four load-bearing decisions change a later button/);
+    expect(SYSTEM_PROMPT).toMatch(/Texture rejoins immediately\. A load-bearing choice that only changes adjectives is a failed generation\./);
     expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
-    expect(SYSTEM_PROMPT).toMatch(/at least two passages/);
   });
 
   it("the fixtures are what we think (valid is playable, broken has a dangling next)", () => {
