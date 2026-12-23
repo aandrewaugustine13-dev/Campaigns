@@ -234,7 +234,7 @@
       "choices": [
         {
           "text": "Stand on the side wall",
-          "next": "climax-took",
+          "next": "wall-seat",
           "requiresItem": false,
           "cowboy": "Side wall, then. We heard the warning and took the brick.",
           "commitment": {
@@ -246,7 +246,7 @@
         },
         {
           "text": "Show the strike card",
-          "next": "climax-card",
+          "next": "name-table",
           "requiresItem": true,
           "requires": { "meter": "b", "atLeast": 2 },
           "cowboy": "Card's out at the table. The doorway stays over there without us.",
@@ -259,7 +259,7 @@
         },
         {
           "text": "Stay in the doorway",
-          "next": "climax-ignored",
+          "next": "doorway-seat",
           "cowboy": "Doorway it is. We heard the warning and walked in anyway.",
           "commitment": {
             "key": "doorway",
@@ -267,6 +267,54 @@
             "echo": "You were in the doorway.",
             "heed": "ignored"
           }
+        }
+      ]
+    },
+    {
+      "id": "wall-seat",
+      "text": "You stand on the side wall the warning named. The clubs stay in the doorway. Cold brick holds your back.",
+      "choices": [
+        {
+          "text": "Press your back to the brick",
+          "next": "climax-took",
+          "cowboy": "Brick's at our back. The doorway stays in front of us."
+        },
+        {
+          "text": "Watch the clubs from the wall",
+          "next": "climax-took",
+          "cowboy": "We watch the clubs from the wall. The brick keeps our place."
+        }
+      ]
+    },
+    {
+      "id": "name-table",
+      "text": "You stand at the name table the warning named. The strike card is in your hand. A woman waves you aside.",
+      "choices": [
+        {
+          "text": "Hold the card out",
+          "next": "climax-card",
+          "cowboy": "Card stays up in the hand. The table keeps us off the doors."
+        },
+        {
+          "text": "Wait on the next name",
+          "next": "climax-card",
+          "cowboy": "We wait on the next name. The doorway is still over there."
+        }
+      ]
+    },
+    {
+      "id": "doorway-seat",
+      "text": "You remain in the doorway the warning named as worse. A club cuts the air by your ear. Your feet stay under you.",
+      "choices": [
+        {
+          "text": "Duck under the swing",
+          "next": "climax-ignored",
+          "cowboy": "We duck the swing. The doorway is still the spot we picked."
+        },
+        {
+          "text": "Stay on your feet",
+          "next": "climax-ignored",
+          "cowboy": "Feet stay under us. The club already passed the ear."
         }
       ]
     },
