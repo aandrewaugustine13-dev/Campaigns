@@ -82,6 +82,20 @@ export const CampaignSelector: React.FC<CampaignSelectorProps> = ({ onSelect }) 
             </p>
           </div>
 
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-stone-500 px-0.5">
+              The road
+            </p>
+            <button
+              type="button"
+              onClick={() => handleSelect("road")}
+              className="group w-full rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left shadow-sm hover:border-amber-500"
+            >
+              <span className="block text-lg font-bold text-stone-900">Play a journey</span>
+              <span className="mt-1 block text-sm text-stone-600">South Pass, the Ten Thousand, the Long March. A clock, stores, and choices that cost something.</span>
+            </button>
+          </div>
+
           {/* Primary product */}
           <div className="space-y-2.5">
             <p className="text-xs font-bold uppercase tracking-wider text-stone-500 px-0.5">
