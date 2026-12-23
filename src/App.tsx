@@ -20,11 +20,13 @@ import type { BranchingStory } from "../generator/branchingStory";
 import branching1812 from "../generator/branching-narrative-1812.json";
 import branchingReconstruction from "../generator/branching-narrative-reconstruction.json";
 import branchingSuffrage from "../generator/branching-narrative-suffrage.json";
+import branchingLawrence from "../generator/branching-narrative-lawrence.json";
 
 const BRANCHING_STORIES: Record<string, BranchingStory> = {
   "branch-1812": branching1812 as BranchingStory,
   "branch-reconstruction": branchingReconstruction as BranchingStory,
   "branch-suffrage": branchingSuffrage as BranchingStory,
+  "branch-lawrence": branchingLawrence as BranchingStory,
 };
 import ChisholmTriviaEngine, { pickTriviaQuestion, type TriviaQuestion } from "./campaigns/chisholm/trivia";
 import type { Objective, RouteState, EventGateQuestion } from "./gameModels";

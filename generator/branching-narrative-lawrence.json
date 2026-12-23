@@ -1,0 +1,348 @@
+{
+  "title": "Short Pay",
+  "protagonist": "Anna Leone",
+  "companion": { "name": "Marco", "role": "younger brother and doffer" },
+  "item": { "id": "card", "name": "strike card" },
+  "meters": {
+    "a": { "id": "bread", "name": "bread", "start": 2 },
+    "b": { "id": "nerve", "name": "nerve", "start": 3 }
+  },
+  "scope": "span",
+  "start": "start",
+  "passages": [
+    {
+      "id": "start",
+      "text": "You are Anna Leone, a doffer from a Merrimack tenement. You work the Wood Mill in Lawrence. Your brother Marco stands at the next frame. On January 12, 1912, your pay envelope is light. Women in the yard shout, 'Short pay!'",
+      "companion": { "name": "Marco", "role": "younger brother and doffer" },
+      "choices": [
+        {
+          "text": "Open the pay envelope",
+          "next": "early-choice",
+          "cowboy": "Envelope's thin in the hand. We follow it out to the yard."
+        },
+        {
+          "text": "Follow the yard shout",
+          "next": "early-choice",
+          "cowboy": "Yard's already moving. We go with the shout."
+        }
+      ]
+    },
+    {
+      "id": "early-choice",
+      "text": "Keeping Marco beside you spends one loaf of bread. The Everett Mill is already shut. The Wood Mill gates stand open. Marco waits at your elbow.",
+      "choices": [
+        {
+          "text": "Send Marco home",
+          "next": "early-left",
+          "cowboy": "Gate stays open behind him. We go into the yard without his shoulder.",
+          "commitment": {
+            "key": "gate",
+            "lean": "broken",
+            "echo": "You sent Marco home from the Wood Mill."
+          }
+        },
+        {
+          "text": "Keep Marco beside you",
+          "next": "early-kept",
+          "cowboy": "He stays on our elbow, and the loaf goes with him. The yard is still full either way.",
+          "cost": { "meter": "a", "amount": 1 },
+          "commitment": {
+            "key": "gate",
+            "lean": "triumphant",
+            "echo": "You kept Marco beside you at the gate."
+          }
+        }
+      ]
+    },
+    {
+      "id": "early-kept",
+      "text": "Marco stays at your elbow in the mill yard. The frames behind you sit empty. Strikers pour toward Essex Street.",
+      "choices": [
+        {
+          "text": "Hold Marco's sleeve",
+          "next": "item",
+          "cowboy": "Sleeve stays in our fist. Essex Street takes the rest."
+        },
+        {
+          "text": "Walk the canal bank",
+          "next": "item",
+          "cowboy": "Canal bank it is. We come off it by the board."
+        }
+      ]
+    },
+    {
+      "id": "early-left",
+      "text": "Marco is gone, back at the tenement. The mill yard fills without him. Strikers pour toward Essex Street.",
+      "choices": [
+        {
+          "text": "Shoulder into the crowd",
+          "next": "item",
+          "cowboy": "Crowd takes the shoulder. We come out by the board."
+        },
+        {
+          "text": "Cut past the gatehouse",
+          "next": "item",
+          "cowboy": "Gatehouse stays behind us. The board is just ahead."
+        }
+      ]
+    },
+    {
+      "id": "item",
+      "text": "A strike card lies on the board by the canal. The card marks you with the strike committee. The paper sits beside an ink bottle.",
+      "choices": [
+        {
+          "text": "Take the strike card",
+          "next": "item-taken",
+          "cowboy": "Card's in the coat. We go on with the stamp.",
+          "itemAction": "take"
+        },
+        {
+          "text": "Leave the strike card",
+          "next": "item-left",
+          "cowboy": "Board keeps the card. Our pocket stays flat."
+        }
+      ]
+    },
+    {
+      "id": "item-taken",
+      "text": "The strike card sits inside your coat. You button the wool over the stamp. Essex Street is already loud.",
+      "choices": [
+        {
+          "text": "Pat the folded card",
+          "next": "spine",
+          "cowboy": "Paper's dry against the lining. Essex Street is ahead of us."
+        },
+        {
+          "text": "Step toward Essex Street",
+          "next": "spine",
+          "cowboy": "Stamp's tucked away. We take the street."
+        }
+      ]
+    },
+    {
+      "id": "item-left",
+      "text": "Your coat pocket stays empty. The strike card remains on the board. Essex Street is already loud.",
+      "choices": [
+        {
+          "text": "Keep along the canal",
+          "next": "spine",
+          "cowboy": "Canal stays on our left. The street noise gets closer."
+        },
+        {
+          "text": "Hurry down Essex Street",
+          "next": "spine",
+          "cowboy": "Street's packed. We come into it with empty wool."
+        }
+      ]
+    },
+    {
+      "id": "spine",
+      "text": "Joseph Ettor speaks to the crowd on Essex Street. The mills stay shut behind them. On January 29 a shot kills Anna LoPizzo. Police arrest Ettor after the shooting. Bill Haywood takes the lead in his place.",
+      "choices": [
+        {
+          "text": "Stand near Ettor",
+          "next": "fuse",
+          "cowboy": "We plant near Ettor. The line still has to move."
+        },
+        {
+          "text": "Stay in the line",
+          "next": "fuse",
+          "cowboy": "Line it is. We hear him from the shoulders."
+        }
+      ]
+    },
+    {
+      "id": "fuse",
+      "text": "On February 24 the children's train sits at the Lawrence station. Police push toward the platform. The column of children is moving.",
+      "choices": [
+        {
+          "text": "Step onto the platform",
+          "next": "fuse-made",
+          "cowboy": "Platform, then. We're in it while the column moves.",
+          "commitment": {
+            "key": "station",
+            "lean": "triumphant",
+            "echo": "You stepped onto the station platform.",
+            "timing": "made-it"
+          }
+        },
+        {
+          "text": "Stay out on the street",
+          "next": "fuse-missed",
+          "cowboy": "Street keeps us. The station noise comes through the wall.",
+          "commitment": {
+            "key": "station",
+            "lean": "indifferent",
+            "echo": "You heard the station from the street.",
+            "timing": "missed-it"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fuse-made",
+      "text": "You are on the platform as the police reach the doors. Clubs rise over the children ahead of you. A mother pulls a small coat back.",
+      "choices": [
+        {
+          "text": "Cover a child's shoulders",
+          "next": "tex-warning",
+          "cowboy": "Small coat under our arm. The doors are still ahead."
+        },
+        {
+          "text": "Back toward the side wall",
+          "next": "tex-warning",
+          "cowboy": "Side wall from the platform. We give the doors the room."
+        }
+      ]
+    },
+    {
+      "id": "fuse-missed",
+      "text": "You stand outside the Lawrence station and hear the clubs. The train whistle blows without you. The doors bang shut up the steps.",
+      "choices": [
+        {
+          "text": "Press to the street window",
+          "next": "tex-warning",
+          "cowboy": "Glass is cold on the palm. The noise is all on the other side."
+        },
+        {
+          "text": "Follow the wall up",
+          "next": "tex-warning",
+          "cowboy": "Wall takes us up the steps. We were not on that platform."
+        }
+      ]
+    },
+    {
+      "id": "tex-warning",
+      "text": "The station doors knock against the moving column. A policeman's club is up in the doorway. Mothers haul children back from the track.",
+      "texWarning": "Don't stand in the doorway when the clubs swing. The side wall still has room for us.",
+      "choices": [
+        {
+          "text": "Look at the doorway",
+          "next": "climax",
+          "cowboy": "Doorway's where the club is. We look before we pick a spot."
+        },
+        {
+          "text": "Look at the side wall",
+          "next": "climax",
+          "cowboy": "Side wall's still open. We see it before the next step."
+        }
+      ]
+    },
+    {
+      "id": "climax",
+      "text": "The strike card puts you at the side-wall table. That table takes steady nerve. The doorway is where the clubs land.",
+      "choices": [
+        {
+          "text": "Stand on the side wall",
+          "next": "climax-took",
+          "requiresItem": false,
+          "cowboy": "Side wall, then. We heard the warning and took the brick.",
+          "commitment": {
+            "key": "doorway",
+            "lean": "triumphant",
+            "echo": "You stayed off the doorway.",
+            "heed": "took"
+          }
+        },
+        {
+          "text": "Show the strike card",
+          "next": "climax-card",
+          "requiresItem": true,
+          "requires": { "meter": "b", "atLeast": 2 },
+          "cowboy": "Card's out at the table. The doorway stays over there without us.",
+          "commitment": {
+            "key": "doorway",
+            "lean": "indifferent",
+            "echo": "You showed the card and stood aside.",
+            "heed": "took"
+          }
+        },
+        {
+          "text": "Stay in the doorway",
+          "next": "climax-ignored",
+          "cowboy": "Doorway it is. We heard the warning and walked in anyway.",
+          "commitment": {
+            "key": "doorway",
+            "lean": "broken",
+            "echo": "You were in the doorway.",
+            "heed": "ignored"
+          }
+        }
+      ]
+    },
+    {
+      "id": "climax-took",
+      "text": "You take the side wall, the seat the warning named. Clubs stay in the doorway ahead of you. Brick is cold against your back.",
+      "choices": [
+        {
+          "text": "Count the children passing",
+          "next": "resolve",
+          "cowboy": "We count from the brick. The doorway does the rest."
+        },
+        {
+          "text": "Keep your back to the brick",
+          "next": "resolve",
+          "cowboy": "Back stays on the brick. We don't give it up."
+        }
+      ]
+    },
+    {
+      "id": "climax-card",
+      "text": "You take the name table, the seat the warning named. You hold the strike card out. A woman checks it and waves you aside.",
+      "choices": [
+        {
+          "text": "Read the next name",
+          "next": "resolve",
+          "cowboy": "Next name on the paper. We stay at the table for it."
+        },
+        {
+          "text": "Stay beside the table",
+          "next": "resolve",
+          "cowboy": "Table holds us. The doorway is still over there."
+        }
+      ]
+    },
+    {
+      "id": "climax-ignored",
+      "text": "You are in the doorway the warning told you to leave. A club cuts the air beside your ear. You stay on your feet.",
+      "choices": [
+        {
+          "text": "Drop onto one knee",
+          "next": "resolve",
+          "cowboy": "Knee hits the boards. We stay down there a breath."
+        },
+        {
+          "text": "Catch a fallen cap",
+          "next": "resolve",
+          "cowboy": "Cap's in the hand. We came through the doorway with it."
+        }
+      ]
+    },
+    {
+      "id": "resolve",
+      "text": "The train pulls out of the Lawrence station. You are still on your feet. Wool dust is still on your hands.",
+      "resolveEnding": true
+    },
+    {
+      "id": "ending-triumphant",
+      "text": "In March the Wood Mill posts a raise. You walk back in with your coat buttoned. Wool dust still coats your hands. You keep your place on the line.",
+      "ending": true,
+      "endingState": "triumphant",
+      "cowboyOutro": "Coat's buttoned and the line still has you on it. Another door's hummin' open, and we ain't been told where."
+    },
+    {
+      "id": "ending-indifferent",
+      "text": "You go back to the frame when the mill calls. The March raise is in the envelope. You do not speak of the station. The bobbins turn with your hands.",
+      "ending": true,
+      "endingState": "indifferent",
+      "cowboyOutro": "Envelope's heavier and your mouth stayed shut. Somewhere new is openin' for us, and it ain't on a map."
+    },
+    {
+      "id": "ending-broken",
+      "text": "You go back to the Wood Mill in March. The raise sits in the envelope. Anna LoPizzo's street is quieter. Your hands doff the bobbins. The station noise does not leave.",
+      "ending": true,
+      "endingState": "broken",
+      "cowboyOutro": "Station's still in your ears on the walk back. Another door's openin' anyway, and we go through it together."
+    }
+  ]
+}
