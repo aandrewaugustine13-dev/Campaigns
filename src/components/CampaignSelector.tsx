@@ -92,7 +92,7 @@ export const CampaignSelector: React.FC<CampaignSelectorProps> = ({ onSelect }) 
               className="group w-full rounded-2xl border border-amber-300 bg-amber-50 p-4 text-left shadow-sm hover:border-amber-500"
             >
               <span className="block text-lg font-bold text-stone-900">Play a journey</span>
-              <span className="mt-1 block text-sm text-stone-600">South Pass, the Ten Thousand, the Long March. A clock, stores, and choices that cost something.</span>
+              <span className="mt-1 block text-sm text-stone-600">South Pass. Miles, a season clock, and food, strength, and trust.</span>
             </button>
           </div>
 

@@ -1,173 +1,228 @@
 import { useState } from "react";
-import { act, actionsFor, fresh, type Journey, type Run } from "./road/engine";
-import { JOURNEYS, journeyById } from "./road/journeys";
+import {
+  act,
+  actionsFor,
+  milesRemaining,
+  startRun,
+  type ActionView,
+  type Journey,
+  type Run,
+  type Rng,
+  type Stretch,
+} from "./road/engine";
+import { SOUTH_PASS, SOUTH_PASS_COPY, type ChoiceCopy } from "./road/journeys";
 
-function Meter({ label, value }: { label: string; value: number }) {
-  const low = value < 25;
-  return (
-    <div className="min-w-0 flex-1">
-      <div className="mb-1 flex justify-between text-xs uppercase tracking-wide text-stone-500">
-        <span>{label}</span>
-        <span className={low ? "text-red-700" : "text-stone-800"}>{value}</span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-stone-200">
-        <div className={`h-full ${low ? "bg-red-700" : "bg-stone-800"}`} style={{ width: `${value}%` }} />
-      </div>
-    </div>
-  );
+type Copy = typeof SOUTH_PASS_COPY;
+
+const ACTION_LABEL: Record<string, string> = {
+  press: "Press on",
+  force: "Force the march",
+  wait: "Wait",
+  forage: "Forage",
+};
+
+function signed(n: number): string {
+  if (n > 0) return `+${n}`;
+  return `${n}`;
 }
 
-function Trail({ journey, run }: { journey: Journey; run: Run }) {
-  const here = journey.stops.findIndex((s) => s.id === run.stop);
-  return (
-    <div>
-      <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${journey.stops.length}, minmax(0, 1fr))` }}>
-        {journey.stops.map((stop, i) => (
-          <li key={stop.id} className={`text-center text-xs leading-tight ${i === here ? "font-semibold text-amber-800" : i < here ? "text-stone-800" : "text-stone-400"}`}>
-            <span className={`mx-auto mb-1 block h-2 w-2 rounded-full ${i === here ? "bg-amber-700" : i < here ? "bg-stone-800" : "bg-stone-300"}`} />
-            {stop.name}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+function stopName(journey: Journey, id: string): string {
+  return journey.stops.find((stop) => stop.id === id)?.name ?? id;
 }
 
-export default function RoadPlayer({ onBack }: { onBack: () => void }) {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [run, setRun] = useState<Run | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [checked, setChecked] = useState(false);
+function choiceCopy(copy: Copy, id: string): ChoiceCopy | undefined {
+  return copy.choices[id];
+}
 
-  if (!picked || !run) {
+function costLine(action: ActionView): string {
+  if (action.id === "wait") return `${action.clock} day. The stop does not change.`;
+  if (action.id === "forage") return `${action.clock} day. Forage can return nothing.`;
+  if (action.id === "force") {
+    const saved = action.clock - action.days;
+    return `Saves ${saved} march day. The season spends ${action.clock}. −${action.strength} strength. A mishap can take ${action.mishapStrength} more.`;
+  }
+  const save = action.savesDays ? ` Saves ${action.savesDays} days.` : "";
+  const trust = action.trust ? ` Trust ${signed(action.trust)}.` : "";
+  return `${action.miles} miles. ${action.clock} days. −${action.food} food. −${action.strength} strength.${trust}${save}`;
+}
+
+function happenedLine(run: Run, copy: Copy): string | null {
+  if (!run.last) return null;
+  const last = run.last;
+  const facts = `${last.miles} miles. March ${last.march}. Season −${last.clock}. Food ${signed(last.food)}. Strength ${signed(last.strength)}.`;
+  const choice = choiceCopy(copy, last.actionId);
+  if (choice) return `${choice.happened} ${facts}`;
+  if (last.actionId === "forage" && last.empty) return `Forage returned nothing. ${facts}`;
+  if (last.actionId === "forage") return `Forage brought food in. ${facts}`;
+  if (last.actionId === "wait") return `You waited. The stop did not change. ${facts}`;
+  if (last.mishap) return `The forced march cost more than the extra strength. ${facts}`;
+  if (last.actionId === "force") return `You forced the march. The season spent the day you saved. ${facts}`;
+  return `You pressed on. ${facts}`;
+}
+
+function StretchChain({ journey, from, current }: { journey: Journey; from: string; current: string }) {
+  const outs = journey.stretches.filter((stretch) => stretch.from === from);
+  if (outs.length === 0) return null;
+  if (outs.length === 1) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-5 py-10">
-        <p className="text-xs uppercase tracking-[0.18em] text-stone-500">Campaigns</p>
-        <h1 className="mt-2 text-4xl font-semibold tracking-tight text-stone-900">A road, a clock, a column</h1>
-        <p className="mt-3 text-stone-600">Pick a journey. The land and the stores decide what you can do. The words only report it.</p>
-        <ul className="mt-6 flex flex-col gap-2">
-          {JOURNEYS.map((j) => (
-            <li key={j.id}>
-              <button
-                type="button"
-                onClick={() => { setPicked(j.id); setRun(fresh(j)); setAnswers({}); setChecked(false); }}
-                className="w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-left shadow-sm hover:border-stone-400"
-              >
-                <span className="block text-sm font-semibold text-stone-900">{j.title}</span>
-                <span className="block text-xs text-stone-500">{j.when} · {j.teks}</span>
-                <span className="mt-1 block text-sm text-stone-600">{j.blurb}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" onClick={onBack} className="mt-6 text-sm text-stone-500 underline">Back</button>
-      </main>
+      <>
+        <StretchRow journey={journey} stretch={outs[0]} current={current} />
+        <StretchChain journey={journey} from={outs[0].to} current={current} />
+      </>
     );
   }
-
-  const journey = journeyById(picked);
-  const here = journey.stops.find((s) => s.id === run.stop) ?? journey.stops[0];
-  const actions = actionsFor(journey, run);
-  const beat = run.log[0];
-  const ended = run.outcome !== "playing";
-
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-4 px-4 py-6">
-      <header>
-        <p className="text-xs uppercase tracking-[0.18em] text-stone-500">{journey.title} · {journey.when} · {journey.teks}</p>
-        <h1 className="mt-1 text-3xl font-semibold text-stone-900">{here.name}</h1>
-        <p className="text-sm text-stone-600">{here.note}</p>
-      </header>
-
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap gap-x-4 text-sm text-stone-700">
-          <span>Day {run.day}</span>
-          <span className={run.clock <= 4 ? "text-red-700" : ""}>{run.clock} {journey.clockLabel}</span>
-          <span className="capitalize">{run.weather}</span>
-          {run.guided && <span>Guide with you</span>}
-          {run.warned && <span>Trail warned</span>}
-        </div>
-        <Trail journey={journey} run={run} />
-        <div className="mt-4 flex gap-4">
-          <Meter label={journey.words.food} value={run.food} />
-          <Meter label={journey.words.strength} value={run.strength} />
-          <Meter label={journey.words.trust} value={run.trust} />
-        </div>
-      </section>
-
-      <section className={`rounded-xl border p-4 ${run.event ? "border-amber-400 bg-amber-50" : "border-stone-200 bg-white"}`}>
-        <p className="text-xs uppercase tracking-wide text-stone-500">{run.event ? "A choice on the road" : "What just happened"}</p>
-        <h2 className="mt-1 text-xl font-semibold">{run.event?.title ?? beat?.title}</h2>
-        <p className="mt-2 text-sm text-stone-700">{run.event?.body ?? beat?.body}</p>
-        {(run.event?.fact || beat?.fact) && <p className="mt-2 text-xs text-stone-500">{run.event?.fact ?? beat?.fact}</p>}
-      </section>
-
-      {ended ? (
-        <End journey={journey} run={run} answers={answers} setAnswers={setAnswers} checked={checked} onCheck={() => setChecked(true)} onAgain={() => { setRun(fresh(journey)); setAnswers({}); setChecked(false); }} onBack={onBack} />
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {actions.map((a) => (
-            <li key={a.id}>
-              <button
-                type="button"
-                disabled={!a.enabled}
-                onClick={() => setRun(act(journey, run, a.id))}
-                className={`w-full rounded-lg border px-3 py-2 text-left disabled:opacity-50 ${a.stake === "gamble" ? "border-amber-400 bg-amber-50" : "border-stone-200 bg-white"}`}
-              >
-                <span className="block text-sm font-medium">{a.label}</span>
-                <span className="block text-xs text-stone-500">{a.enabled ? a.detail : a.reason}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    <ul className="mt-2 space-y-2 border-l border-stone-700 pl-3">
+      {outs.map((stretch) => (
+        <li key={stretch.id}>
+          <StretchRow journey={journey} stretch={stretch} current={current} />
+          <StretchChain journey={journey} from={stretch.to} current={current} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function End({
-  journey, run, answers, setAnswers, checked, onCheck, onAgain, onBack,
-}: {
-  journey: Journey;
-  run: Run;
-  answers: Record<number, number>;
-  setAnswers: (a: Record<number, number>) => void;
-  checked: boolean;
-  onCheck: () => void;
-  onAgain: () => void;
-  onBack: () => void;
-}) {
-  const title = run.outcome === "through" ? "Through" : run.outcome === "stranded" ? "The clock ran out" : "The column stops";
-  const body = run.outcome === "through"
-    ? `You reached ${journey.stops[journey.stops.length - 1].name}. The ${journey.words.party} is thinner than it was, and it is still a ${journey.words.party}.`
-    : run.outcome === "stranded"
-      ? "The days ran out before the end of the road. The time you spent waiting was the time the road needed."
-      : `${journey.words.food} or ${journey.words.strength.toLowerCase()} hit the bottom. There is no further legal move.`;
-  const score = journey.check.filter((q, i) => answers[i] === q.answer).length;
+function StretchRow({ journey, stretch, current }: { journey: Journey; stretch: Stretch; current: string }) {
+  const arrivals = journey.stretches.filter((item) => item.to === current).length;
+  const here = stretch.to === current && arrivals === 1;
   return (
-    <section className="rounded-xl border border-stone-200 bg-white p-4">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-stone-700">{body}</p>
-      <p className="mt-3 text-xs text-stone-500">{journey.teks} · {journey.teksNote}</p>
-      <ol className="mt-4 flex flex-col gap-3">
-        {journey.check.map((q, i) => (
-          <li key={q.q}>
-            <p className="text-sm font-medium">{q.q}</p>
-            <div className="mt-1 flex flex-col gap-1">
-              {q.choices.map((c, ci) => (
-                <button key={c} type="button" onClick={() => setAnswers({ ...answers, [i]: ci })} className={`rounded border px-2 py-1 text-left text-sm ${answers[i] === ci ? "border-stone-800" : "border-stone-200"}`}>{c}</button>
-              ))}
-            </div>
-            {checked && <p className="mt-1 text-xs text-stone-500">{answers[i] === q.answer ? "Yes. " : "Not that. "}{q.why}</p>}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-4 flex gap-2">
-        <button type="button" onClick={onCheck} className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white">Check</button>
-        {checked && <span className="self-center text-sm text-stone-600">{score} / {journey.check.length}</span>}
-        <button type="button" onClick={onAgain} className="rounded-lg border border-stone-300 px-4 py-2 text-sm">Run it again</button>
-        <button type="button" onClick={onBack} className="text-sm text-stone-500 underline">Menu</button>
+    <p className={here ? "font-semibold text-amber-100" : "text-stone-300"}>
+      <span className="text-stone-400">{stretch.miles} miles</span>
+      {" → "}
+      {stopName(journey, stretch.to)}
+    </p>
+  );
+}
+
+function Meter({ label, value }: { label: string; value: number }) {
+  return (
+    <p data-meter={label.toLowerCase()} className="text-sm">
+      <span className="text-stone-400">{label}</span>{" "}
+      <span className="font-semibold text-stone-50">{value}</span>
+    </p>
+  );
+}
+
+function ActionButton({
+  action,
+  label,
+  onPick,
+}: {
+  action: ActionView;
+  label: string;
+  onPick: (id: string) => void;
+}) {
+  const stake = action.stake === "safe" ? "Safe" : action.stake === "gamble" ? "Gamble" : "Cost";
+  return (
+    <button
+      type="button"
+      data-legal={action.legal ? "true" : "false"}
+      aria-disabled={action.legal ? undefined : true}
+      onClick={() => {
+        if (action.legal) onPick(action.id);
+      }}
+      className={[
+        "w-full rounded-lg border px-3 py-2 text-left min-h-11",
+        action.legal
+          ? "border-stone-500 bg-stone-100 text-stone-900"
+          : "road-illegal border-stone-800 bg-stone-900 text-stone-400",
+      ].join(" ")}
+    >
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-semibold">{label}</span>
+        <span className="text-xs uppercase tracking-wide">{stake}</span>
+      </span>
+      <span className="mt-1 block text-sm">{action.legal ? costLine(action) : action.reason}</span>
+    </button>
+  );
+}
+
+export default function RoadPlayer({
+  journey = SOUTH_PASS,
+  copy = SOUTH_PASS_COPY,
+  rng = Math.random,
+  onBack,
+}: {
+  journey?: Journey;
+  copy?: Copy;
+  rng?: Rng;
+  onBack?: () => void;
+}) {
+  const [run, setRun] = useState(() => startRun(journey));
+  const actions = actionsFor(journey, run);
+  const here = stopName(journey, run.stopId);
+  const eventUp = run.eventId != null;
+  const line = happenedLine(run, copy);
+  const showEvent = eventUp || (run.last != null && choiceCopy(copy, run.last.actionId) != null);
+
+  return (
+    <main className="min-h-screen bg-stone-950 text-stone-100">
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-5 px-4 py-6">
+        <header>
+          {onBack && (
+            <button type="button" onClick={onBack} className="mb-3 text-sm text-stone-400 underline">
+              Back
+            </button>
+          )}
+          <p className="text-xs uppercase tracking-widest text-stone-400">{journey.milesPerDay} miles a day</p>
+          <h1 className="text-3xl font-semibold">{journey.title}</h1>
+          <p className="mt-1 text-lg">{here}</p>
+        </header>
+
+        <section className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+          <p>{milesRemaining(journey, run)} miles remaining</p>
+          <p>Day {run.day}</p>
+          <p>
+            {run.clock} {journey.clockLabel}
+          </p>
+          <Meter label="Food" value={run.food} />
+          <Meter label="Strength" value={run.strength} />
+          <Meter label="Trust" value={run.trust} />
+        </section>
+
+        <section>
+          <h2 className="text-xs uppercase tracking-widest text-stone-400">Trail</h2>
+          <div className="mt-2 text-sm">
+            <p className={run.stopId === journey.stops[0]?.id ? "font-semibold text-amber-100" : "text-stone-200"}>
+              {journey.stops[0]?.name}
+              {run.stopId === journey.stops[0]?.id ? " · here" : ""}
+            </p>
+            <StretchChain journey={journey} from={journey.start.stopId} current={run.stopId} />
+          </div>
+        </section>
+
+        {run.outcome !== "playing" && (
+          <p role="status" className="text-lg font-semibold">
+            {run.outcome === "stranded" ? "Stranded" : run.outcome === "broken" ? "Broken" : "Through"}
+          </p>
+        )}
+
+        {showEvent && (
+          <section>
+            <h2 className="text-xs uppercase tracking-widest text-stone-400">Event</h2>
+            <p className="mt-1 text-lg">{copy.eventTitle}</p>
+            {eventUp && <p className="mt-1 text-sm text-stone-300">{copy.eventLine}</p>}
+            {line && run.last && choiceCopy(copy, run.last.actionId) && (
+              <p className="mt-2 text-sm text-amber-100">{line}</p>
+            )}
+          </section>
+        )}
+
+        {!showEvent && line && <p className="text-sm text-stone-300">{line}</p>}
+
+        <ul className="flex flex-col gap-2">
+          {actions.map((action) => (
+            <li key={action.id}>
+              <ActionButton
+                action={action}
+                label={choiceCopy(copy, action.id)?.label ?? ACTION_LABEL[action.id] ?? action.id}
+                onPick={(id) => setRun((prev) => act(journey, prev, id, rng))}
+              />
+            </li>
+          ))}
+        </ul>
       </div>
-    </section>
+    </main>
   );
 }

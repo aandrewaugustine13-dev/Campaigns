@@ -1,164 +1,73 @@
-import type { Journey } from "./engine";
+import { WAGON_MILES_PER_DAY, type EventChoice, type Journey, type Stretch } from "./engine";
 
-export const JOURNEYS: Journey[] = [
-  {
-    id: "south-pass",
-    title: "South Pass",
-    when: "1846",
-    blurb: "Fort Bridger is behind the wagons. Twelve days of season. The stores will not cover a careful crossing.",
-    teks: "WG.7B",
-    teksNote: "Physical geography and push-pull forces shape the route. The pass is open for a short window. Alkali, grade, and weather decide who gets through.",
-    clockLabel: "days of season",
-    words: { food: "Food", strength: "Strength", trust: "Trust", party: "party" },
-    start: { food: 64, strength: 78, trust: 30, clock: 12 },
-    stops: [
-      { id: "bridger", name: "Fort Bridger", note: "Trading post on Black's Fork" },
-      { id: "sandy", name: "Little Sandy", note: "Alkali, and almost no water" },
-      { id: "pass", name: "South Pass", note: "The continental divide" },
-      { id: "springs", name: "Pacific Springs", note: "First water west of the divide" },
-      { id: "green", name: "Green River", note: "The ferry, and the way on" },
-    ],
-    stretches: [
-      { from: "bridger", to: "sandy", days: 2, food: 16, strength: 8, label: "sage and alkali" },
-      { from: "sandy", to: "pass", days: 2, food: 20, strength: 14, label: "the climb to the divide" },
-      { from: "pass", to: "springs", days: 1, food: 12, strength: 10, label: "down the west slope" },
-      { from: "springs", to: "green", days: 2, food: 14, strength: 8, label: "open country to the ferry" },
-    ],
-    events: [
-      {
-        id: "alkali",
-        title: "Alkali water",
-        body: "The only water here is white with alkali. Drink it and keep the day, or spend a day finding a seep.",
-        fact: "Alkali flats on the Sublette Cutoff and around the Sandy killed stock and sickened people. Clean water was a day's detour, not a given.",
-        places: ["sandy"],
-        choices: [
-          { id: "alkali-drink", label: "Drink it", detail: "Keep the day. Strength takes the hit.", effect: { strength: -14, title: "Alkali", body: "You drink. By evening two of the party are down.", fact: "Bad water was a routine cause of illness on the trail, not a rare disaster." } },
-          { id: "alkali-seep", label: "Find clean water", detail: "A day. The legs come back.", effect: { days: 1, food: -4, strength: 8, title: "A seep", body: "You spend the day and find a seep. The season is shorter.", fact: "Parties that knew the country traded time for water. Time was the resource the season would not replace." } },
-        ],
-      },
-      {
-        id: "company",
-        title: "Another party",
-        body: "A smaller train is camped ahead. They will trade news of the next stretch for flour.",
-        fact: "Trail information traveled by word of mouth between companies. A warning about a bog or a bad ford was worth food.",
-        places: ["pass", "springs"],
-        choices: [
-          { id: "company-trade", label: "Trade for the warning", detail: "Flour now. The next stretch costs less.", effect: { food: -8, warned: true, title: "News of the trail", body: "Flour changes hands. They tell you where the next stretch bogs.", fact: "The next march costs less because you were told where not to go." } },
-          { id: "company-pass", label: "Keep the flour", detail: "No bargain. No warning.", effect: { title: "No bargain", body: "You keep the flour. They keep what they know.", fact: "Keeping the stores felt safe. It left the next stretch exactly as hard as it was." } },
-        ],
-      },
-    ],
-    check: [
-      { q: "What actually closes the crossing?", choices: ["Running out of stories", "The season, the stores, or the strength of the party", "Reaching the pass"], answer: 1, why: "The pass is a place. The constraint is time and what you have left to spend." },
-      { q: "Why does alkali water matter on this road?", choices: ["It is a landmark", "Bad water costs strength or a day, and the season will not give the day back", "It ends the trail"], answer: 1, why: "WG.7B: the land shapes the route. Here the land makes you choose between health and time." },
-    ],
-  },
-  {
-    id: "anabasis",
-    title: "The Ten Thousand",
-    when: "401 BC",
-    blurb: "Cunaxa is lost. The road home is through country that is not yours, and the pursuit is behind you.",
-    teks: "WH.1B",
-    teksNote: "A classical army stranded after a battle. Geography, supply, and discipline decide whether they see the sea.",
-    clockLabel: "days before the pursuit closes",
-    words: { food: "Rations", strength: "Strength", trust: "Discipline", party: "column" },
-    start: { food: 58, strength: 74, trust: 48, clock: 16 },
-    stops: [
-      { id: "cunaxa", name: "Cunaxa", note: "The battle is already lost" },
-      { id: "tigris", name: "The Tigris", note: "A river and a pursuit" },
-      { id: "mountains", name: "The mountains", note: "Snow and people who do not want you" },
-      { id: "pass", name: "The high pass", note: "The worst of the climb" },
-      { id: "sea", name: "The sea", note: "Water that means home" },
-    ],
-    stretches: [
-      { from: "cunaxa", to: "tigris", days: 2, food: 14, strength: 10, label: "downriver, with a pursuit" },
-      { from: "tigris", to: "mountains", days: 3, food: 16, strength: 14, label: "into the hills" },
-      { from: "mountains", to: "pass", days: 2, food: 14, strength: 16, label: "snow and a contested road" },
-      { from: "pass", to: "sea", days: 2, food: 12, strength: 10, label: "down toward the water" },
-    ],
-    events: [
-      {
-        id: "ford",
-        title: "The ford is watched",
-        body: "The far bank is held. Cross now and take the losses, or look upstream and spend a day.",
-        fact: "Xenophon's account turns on rivers and passes the army could not simply walk through. A day spent finding a ford was a day the pursuit also used.",
-        places: ["tigris"],
-        choices: [
-          { id: "ford-now", label: "Cross now", detail: "Keep the day. Strength falls.", effect: { strength: -16, title: "Across", body: "You cross under pressure. The column is thinner.", fact: "A forced crossing keeps the clock and spends the men." } },
-          { id: "ford-up", label: "Look upstream", detail: "A day. Fewer losses.", effect: { days: 1, strength: -6, title: "A ford upstream", body: "You find a shallow place. The day is gone. More of the column is still walking.", fact: "Time for a better crossing was the trade the march kept making." } },
-        ],
-      },
-      {
-        id: "tribes",
-        title: "People on the pass",
-        body: "They know the road and they do not want an army on it. Grain buys a guide. Nothing buys a fight.",
-        fact: "The Ten Thousand dealt with local peoples the whole way. A guide was a transaction, not a friendship.",
-        places: ["mountains", "pass"],
-        choices: [
-          { id: "tribes-pay", label: "Pay for a guide", detail: "Rations now. Later stretches cost less.", effect: { food: -8, guided: true, title: "A guide", body: "Grain changes hands. Someone who knows the country walks with you.", fact: "Local knowledge was the difference between a pass and a dead end." } },
-          { id: "tribes-fight", label: "Force the pass", detail: "Keep the rations. Strength falls.", effect: { strength: -12, title: "Through", body: "You force it. The rations stay. The column pays in legs.", fact: "Keeping the stores and spending the men was a real choice, and it shows up in the casualties." } },
-        ],
-      },
-    ],
-    check: [
-      { q: "What is the constraint on this march?", choices: ["The story running out of pages", "Pursuit, supply, and a country that is not theirs", "Winning the battle"], answer: 1, why: "Cunaxa is already lost. The game is the road home." },
-      { q: "Why does a guide change the next stretch?", choices: ["It makes the prose better", "Someone who knows the country keeps you off the worst ground, so the stretch costs less", "It ends the pursuit"], answer: 1, why: "The cost is in the rules. The guide is a transaction that changes the cost." },
-    ],
-  },
-  {
-    id: "long-march",
-    title: "The Long March",
-    when: "1934–35",
-    blurb: "Jiangxi will not hold. Sixteen days before the pursuit closes the next river. The grain will not cover a careful march.",
-    teks: "WH.1F",
-    teksNote: "A 20th-century retreat under pursuit. Rivers, discipline, and supply decide whether the column gets out of the ring.",
-    clockLabel: "days before the ring closes",
-    words: { food: "Grain", strength: "Strength", trust: "Discipline", party: "column" },
-    start: { food: 50, strength: 70, trust: 52, clock: 16 },
-    stops: [
-      { id: "jiangxi", name: "Jiangxi", note: "The ring is already closing" },
-      { id: "xiang", name: "Xiang River", note: "The first crossing, under fire" },
-      { id: "zunyi", name: "Zunyi", note: "A pause, and an argument about the road" },
-      { id: "luding", name: "Luding", note: "The bridge and the gorge" },
-      { id: "northwest", name: "The northwest", note: "Open country, and an end to the ring" },
-    ],
-    stretches: [
-      { from: "jiangxi", to: "xiang", days: 2, food: 12, strength: 14, label: "west, with the ring behind" },
-      { from: "xiang", to: "zunyi", days: 3, food: 16, strength: 16, label: "into the mountains" },
-      { from: "zunyi", to: "luding", days: 2, food: 14, strength: 16, label: "toward the gorge" },
-      { from: "luding", to: "northwest", days: 3, food: 16, strength: 12, label: "the long grass to the northwest" },
-    ],
-    events: [
-      {
-        id: "river",
-        title: "The crossing is watched",
-        body: "The far bank is held. Cross now and take the losses, or look for a ford and spend a day.",
-        fact: "The Xiang crossing was the march's first disaster. A watched river is a choice between time and men.",
-        places: ["xiang", "luding"],
-        choices: [
-          { id: "river-now", label: "Cross now", detail: "Keep the day. Strength falls.", effect: { strength: -16, title: "Across", body: "You cross under fire. The column is on the far bank. It is thinner.", fact: "Keeping the day at a watched river is how a column gets smaller." } },
-          { id: "river-ford", label: "Find a ford", detail: "A day. Fewer losses.", effect: { days: 1, strength: -6, title: "A ford", body: "You lose the day and keep more of the column.", fact: "A day spent looking was a day the pursuit also marched." } },
-        ],
-      },
-      {
-        id: "split",
-        title: "The column argues",
-        body: "Two roads. One is shorter and exposed. One is longer and quiet. Discipline decides whether you stay one column.",
-        fact: "Zunyi was a fight about the road, not a rest. A column that splits moves faster and arrives weaker.",
-        places: ["zunyi"],
-        choices: [
-          { id: "split-hold", label: "Hold the column together", detail: "A day of argument. Discipline rises.", effect: { days: 1, trust: 12, title: "One column", body: "You stop and settle it. The column moves as one. The clock does not care.", fact: "Unity cost a day. The day was the price of still being one army." } },
-          { id: "split-push", label: "Take the short road", detail: "Keep the day. Discipline frays.", effect: { trust: -14, title: "Two speeds", body: "You take the short road. The rear falls behind.", fact: "The short road keeps the clock and spends the cohesion." } },
-        ],
-      },
-    ],
-    check: [
-      { q: "What is the ring?", choices: ["A metaphor in the prose", "The pursuit closing the next river. Days are the resource.", "The end of the march"], answer: 1, why: "The clock is the encirclement. Spending a day is spending the thing the pursuit is also spending." },
-      { q: "Why is holding the column together a cost?", choices: ["It is not. Unity is free.", "It takes a day, and the day is what the ring is closing", "It ends the march"], answer: 1, why: "A meaningful choice has a price on both sides. Here the price of unity is time." },
-    ],
-  },
+// South Pass, 1846. Miles are the trail's, rounded to the mile.
+// Mileposts from the Oregon Trail milepost log: South Pass 913.9,
+// Pacific Springs 916.5, Parting of the Ways 932.3, Big Sandy 943.1.
+// Russell: Fort Bridger road 180.3 topographic miles, Sublette Cutoff
+// 111.6, a saving of about 4–5 days. The waterless piece is the
+// 40.5 miles from the Big Sandy to the Green. Palmer called it forty
+// miles. Meters are 0–100. The days and miles are not scaled.
+
+const stretches: Stretch[] = [
+  // 2.6 miles. A short camp at the first water west of the divide.
+  { id: "to-springs", from: "south-pass", to: "pacific-springs", miles: 3, days: 1, food: 5, strength: 3 },
+  // 15.8 miles on the milepost. One ordinary wagon day is 15.
+  { id: "to-parting", from: "pacific-springs", to: "parting", miles: 15, days: 1, food: 8, strength: 5 },
+  // About 96 miles, six travel days, plus a day at the post. Water and grass.
+  { id: "to-bridger", from: "parting", to: "fort-bridger", miles: 96, days: 7, food: 32, strength: 16 },
+  // The rest of the 180-mile water road.
+  { id: "bridger-bear", from: "fort-bridger", to: "bear-river", miles: 84, days: 6, food: 28, strength: 14 },
+  // 10.8 miles. Last water before the desert.
+  { id: "to-sandy", from: "parting", to: "big-sandy", miles: 11, days: 1, food: 6, strength: 4 },
+  // 40 miles and no water. Three days. The animals pay here.
+  { id: "sandy-green", from: "big-sandy", to: "green-river", miles: 40, days: 3, food: 16, strength: 36 },
+  // Rest of the cutoff. 11 + 40 + 60 = 111, against Russell's 111.6.
+  { id: "green-bear", from: "green-river", to: "bear-river", miles: 60, days: 4, food: 18, strength: 12 },
 ];
 
-export function journeyById(id: string) {
-  return JOURNEYS.find((j) => j.id === id) ?? JOURNEYS[0];
+const sublette: EventChoice[] = [
+  { id: "keep-water", stretchId: "to-bridger", trust: 0 },
+  { id: "take-cutoff", stretchId: "to-sandy", trust: -6 },
+];
+
+export const SOUTH_PASS: Journey = {
+  id: "south-pass",
+  title: "South Pass",
+  clockLabel: "days of season",
+  milesPerDay: WAGON_MILES_PER_DAY,
+  stops: [
+    { id: "south-pass", name: "South Pass" },
+    { id: "pacific-springs", name: "Pacific Springs" },
+    { id: "parting", name: "Parting of the Ways" },
+    { id: "fort-bridger", name: "Fort Bridger" },
+    { id: "big-sandy", name: "Big Sandy" },
+    { id: "green-river", name: "Green River" },
+    { id: "bear-river", name: "Bear River" },
+  ],
+  stretches,
+  events: [{ id: "sublette", at: "parting", choices: sublette }],
+  exposed: ["big-sandy", "parting"],
+  start: { stopId: "south-pass", day: 1, clock: 18, food: 80, strength: 76, trust: 40 },
+};
+
+export interface ChoiceCopy {
+  label: string;
+  happened: string;
 }
+
+export const SOUTH_PASS_COPY = {
+  eventTitle: "Parting of the Ways",
+  eventLine: "One road keeps the water and spends the season. The other saves the days and spends the animals.",
+  choices: {
+    "keep-water": {
+      label: "Keep the water",
+      happened: "You kept the water and spent the season.",
+    },
+    "take-cutoff": {
+      label: "Take the cutoff",
+      happened: "You took the cutoff, saved the days, and spent the animals.",
+    },
+  } as Record<string, ChoiceCopy>,
+};
+
+export const JOURNEYS: Journey[] = [SOUTH_PASS];
