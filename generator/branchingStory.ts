@@ -45,6 +45,28 @@ export interface ChoiceMeterRequirement {
   atLeast: number;
 }
 
+/** The campaign's road. Optional. Stories without one play as a pure graph. */
+export interface StoryRoad {
+  /** Total miles of the campaign. */
+  miles: number;
+  /** Days available before the outside clock closes. */
+  clock: number;
+  /** Starting stores, 0–100. */
+  food: number;
+  strength: number;
+  /** What the clock is. "days before the British reach the bay." */
+  clockLabel: string;
+  words: { food: string; strength: string };
+}
+
+/** What one choice spends. All fields optional. A choice with no travel does not move. */
+export interface ChoiceTravel {
+  miles?: number;
+  days?: number;
+  food?: number;
+  strength?: number;
+}
+
 /** A load-bearing dilemma. Sibling options at the same moment share `key`
  * and must lean different ways. `echo` is one second-person sentence the
  * player shows verbatim — what this choice cost or kept, with no moral.
@@ -80,6 +102,10 @@ export interface BranchingChoice {
   cost?: ChoiceMeterCost;
   /** Allowed only on a load-bearing choice. Hidden unless meter "a" or "b" is >= atLeast (1 or 2). */
   requires?: ChoiceMeterRequirement;
+  /** Optional travel cost. Present only when the story has a `road`.
+   * Miles advance the campaign. Days spend the outside clock.
+   * Food and strength are stores. Omit on a choice that does not move or spend. */
+  travel?: ChoiceTravel;
 }
 
 /** A multiple-choice "sage-style" question triggered at a major historical figure encounter or turning point.
@@ -151,6 +177,9 @@ export interface BranchingStory {
   item?: { id: string; name: string };
   /** Two story-named resource meters (start 2, 3, or 4). Legacy cartridges omit this. */
   meters?: StoryMeters;
+  /** Optional road. When present, choices may carry a `travel` cost and the
+   * player tracks miles, days, and stores. Absent means the story is a pure graph. */
+  road?: StoryRoad;
   /** The id of the first passage. */
   start: string;
   passages: BranchingPassage[];
@@ -402,6 +431,56 @@ export function choiceMeterLabel(
     if (m?.name) parts.push(`needs ${m.name} ≥ ${choice.requires.atLeast}`);
   }
   return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** Current road position from choice history. Null when the story has no road. */
+export function roadState(
+  story: BranchingStory,
+  history: ChoiceStep[],
+): { miles: number; day: number; clock: number; food: number; strength: number } | null {
+  if (!story.road) return null;
+  const byId = passageMap(story);
+  const state = {
+    miles: 0,
+    day: 1,
+    clock: story.road.clock,
+    food: story.road.food,
+    strength: story.road.strength,
+  };
+  for (const step of history) {
+    const t = byId.get(step.passageId)?.choices?.[step.choiceIndex]?.travel;
+    if (!t) continue;
+    state.miles += t.miles ?? 0;
+    state.day += t.days ?? 0;
+    state.clock -= t.days ?? 0;
+    state.food = Math.max(0, state.food - (t.food ?? 0));
+    state.strength = Math.max(0, state.strength - (t.strength ?? 0));
+  }
+  return state;
+}
+
+/** Why a travel choice cannot be taken, or null if it can. */
+export function travelBlock(
+  road: { clock: number; food: number; strength: number } | null,
+  travel: ChoiceTravel | undefined,
+  words: { food: string; strength: string },
+): string | null {
+  if (!road || !travel) return null;
+  if ((travel.days ?? 0) > road.clock) return "Not enough days left on the clock.";
+  if ((travel.food ?? 0) > road.food) return `Needs ${travel.food} ${words.food.toLowerCase()}. You have ${road.food}.`;
+  if ((travel.strength ?? 0) > road.strength) return "Too spent for this.";
+  return null;
+}
+
+/** Short label for a choice's travel cost. */
+export function travelLabel(travel: ChoiceTravel | undefined): string | null {
+  if (!travel) return null;
+  const parts: string[] = [];
+  if (travel.miles) parts.push(`${travel.miles} mi`);
+  if (travel.days) parts.push(`${travel.days} day${travel.days === 1 ? "" : "s"}`);
+  if (travel.food) parts.push(`−${travel.food} food`);
+  if (travel.strength) parts.push(`−${travel.strength} strength`);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 // ── Graph validation (robustness against real generator output) ───

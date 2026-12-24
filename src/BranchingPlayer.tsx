@@ -21,6 +21,9 @@ import {
   meterState,
   isChoiceOffered,
   choiceMeterLabel,
+  roadState,
+  travelBlock,
+  travelLabel,
   type BranchingStory,
   type ChoiceStep,
   type PlayResult,
@@ -524,6 +527,8 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
   const ended = isEnding(current);
   const holding = holdsItem(story, history);
   const meters = meterState(story, history);
+  const road = roadState(story, history);
+  const roadBroke = !!road && (road.food <= 0 || road.strength <= 0 || road.clock <= 0);
   const isResolve = current.resolveEnding === true;
   const carry = ended ? commitmentEchoes(story, history) : [];
 
@@ -634,6 +639,35 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               <span>{story.meters.b.name}</span>
               <span className="font-mono font-semibold tabular-nums text-[var(--player-text-accent)]">{meters.b}</span>
             </span>
+          </div>
+        )}
+
+        {/* Road strip — only when the campaign has a road. Miles, clock, stores. */}
+        {story.road && road && (
+          <div
+            data-slot="road"
+            className="rounded-[var(--player-card-radius)] border border-[var(--player-border)] bg-[var(--player-bg-card-muted)]/60 px-3 py-2 text-xs text-[var(--player-text-muted)]"
+          >
+            <div className="flex flex-wrap justify-between gap-x-3">
+              <span>Day {road.day}</span>
+              <span>{Math.min(road.miles, story.road.miles)} / {story.road.miles} mi</span>
+              <span className={road.clock <= 4 ? "text-red-700" : ""}>{road.clock} {story.road.clockLabel}</span>
+            </div>
+            <div className="mt-1.5 flex gap-3">
+              <span>{story.road.words.food} {road.food}</span>
+              <span>{story.road.words.strength} {road.strength}</span>
+            </div>
+          </div>
+        )}
+
+        {roadBroke && (
+          <div className="rounded-[var(--player-card-radius)] border border-red-300 bg-red-50 px-3 py-3 text-sm">
+            <p className="font-semibold">The road stops here</p>
+            <p className="mt-1 text-[var(--player-text-muted)]">
+              {road && road.clock <= 0
+                ? "The clock ran out before the end of the campaign."
+                : "The stores or the strength ran out. There is no further legal move."}
+            </p>
           </div>
         )}
 
@@ -1099,14 +1133,16 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
               {(current.choices ?? []).map((c, i) => ({ c, i })).filter(({ c }) => isChoiceOffered(c, holding, meters)).map(({ c, i }) => {
               const isSelected = selectedChoiceIndex === i;
               const meterNote = choiceMeterLabel(story, c);
+              const tNote = travelLabel(c.travel);
+              const blocked = travelBlock(road, c.travel, story.road?.words ?? { food: "food", strength: "strength" });
 
               return (
                 <button
                   key={i}
                   data-slot="choice"
                   onClick={() => choose(i)}
-                  disabled={isAdvancing}
-                  className={`block w-full text-left px-4 py-4 min-h-[48px] flex items-center rounded-[var(--player-card-radius)] border transition-all duration-150 ease-out text-[var(--player-btn-text)] text-base sm:text-[17px] leading-[1.5] font-medium disabled:opacity-70 touch-manipulation
+                  disabled={isAdvancing || !!blocked || roadBroke}
+                  className={`block w-full text-left px-4 py-4 min-h-[48px] flex items-center rounded-[var(--player-card-radius)] border transition-all duration-150 ease-out text-[var(--player-btn-text)] text-base sm:text-[17px] leading-[1.5] font-medium disabled:opacity-50 touch-manipulation
                     ${isSelected
                       ? 'border-[var(--player-btn-border-selected)] bg-[var(--player-btn-bg-selected)] scale-[1.02] shadow-sm player-choice-confirm'
                       : 'border-[var(--player-btn-border)] bg-[var(--player-btn-bg)] hover:bg-[var(--player-btn-bg-hover)] hover:-translate-y-px active:scale-[0.985] active:bg-[var(--player-btn-bg-hover)]'
@@ -1116,9 +1152,9 @@ export default function BranchingPlayer({ story: rawStory, onEnd, onUnplayable, 
                     <span className="flex items-center gap-2 flex-wrap">
                       <span className="marker font-semibold opacity-85">{themeMarker(era, i)}</span>
                       <span>{c.text}</span>
-                      {meterNote && (
+                      {(meterNote || tNote) && (
                         <span data-slot="choice-meter" className="text-xs font-normal text-[var(--player-btn-text-muted)]">
-                          {meterNote}
+                          {blocked ?? [meterNote, tNote].filter(Boolean).join(" · ")}
                         </span>
                       )}
                     </span>

@@ -33,7 +33,13 @@
       "choices": [
         {
           "text": "March north toward Canada",
-          "next": "camp"
+          "next": "camp",
+          "travel": {
+            "miles": 40,
+            "days": 4,
+            "food": 8,
+            "strength": 6
+          }
         }
       ]
     },
@@ -43,7 +49,13 @@
       "choices": [
         {
           "text": "Volunteer to march into Canada",
-          "next": "canada-march"
+          "next": "canada-march",
+          "travel": {
+            "miles": 30,
+            "days": 3,
+            "food": 6,
+            "strength": 8
+          }
         },
         {
           "text": "Stay back to help nurse the sick men",
@@ -57,7 +69,13 @@
       "choices": [
         {
           "text": "March into Canada with Samuel",
-          "next": "canada-march"
+          "next": "canada-march",
+          "travel": {
+            "miles": 30,
+            "days": 3,
+            "food": 6,
+            "strength": 8
+          }
         }
       ]
     },
@@ -67,7 +85,13 @@
       "choices": [
         {
           "text": "Cross the river with the brave few",
-          "next": "river-cross"
+          "next": "river-cross",
+          "travel": {
+            "miles": 8,
+            "days": 1,
+            "food": 2,
+            "strength": 10
+          }
         },
         {
           "text": "Refuse, like most of the militia do",
@@ -81,7 +105,13 @@
       "choices": [
         {
           "text": "March the long road home in disgrace",
-          "next": "winter-home"
+          "next": "winter-home",
+          "travel": {
+            "miles": 60,
+            "days": 6,
+            "food": 10,
+            "strength": 8
+          }
         }
       ]
     },
@@ -105,7 +135,13 @@
       "choices": [
         {
           "text": "March the long road home",
-          "next": "winter-home"
+          "next": "winter-home",
+          "travel": {
+            "miles": 50,
+            "days": 5,
+            "food": 8,
+            "strength": 6
+          }
         }
       ]
     },
@@ -115,7 +151,13 @@
       "choices": [
         {
           "text": "March the long road home",
-          "next": "winter-home"
+          "next": "winter-home",
+          "travel": {
+            "miles": 50,
+            "days": 5,
+            "food": 8,
+            "strength": 6
+          }
         }
       ]
     },
@@ -173,7 +215,13 @@
       "choices": [
         {
           "text": "Turn north. Baltimore is next. Go defend it",
-          "next": "baltimore-road"
+          "next": "baltimore-road",
+          "travel": {
+            "miles": 40,
+            "days": 3,
+            "food": 6,
+            "strength": 6
+          }
         }
       ]
     },
@@ -183,11 +231,21 @@
       "choices": [
         {
           "text": "Join the men digging trenches on the land",
-          "next": "north-point"
+          "next": "north-point",
+          "travel": {
+            "days": 2,
+            "food": 4,
+            "strength": 8
+          }
         },
         {
           "text": "Help carry powder to Fort McHenry",
-          "next": "fort-mchenry"
+          "next": "fort-mchenry",
+          "travel": {
+            "days": 1,
+            "food": 2,
+            "strength": 6
+          }
         }
       ]
     },
@@ -197,7 +255,12 @@
       "choices": [
         {
           "text": "Wait through the long night as the fort is shelled",
-          "next": "the-bombardment"
+          "next": "the-bombardment",
+          "travel": {
+            "days": 1,
+            "food": 2,
+            "strength": 4
+          }
         }
       ]
     },
@@ -207,7 +270,12 @@
       "choices": [
         {
           "text": "Wait through the long night as the bombs fall",
-          "next": "the-bombardment"
+          "next": "the-bombardment",
+          "travel": {
+            "days": 1,
+            "food": 2,
+            "strength": 4
+          }
         }
       ]
     },
@@ -217,7 +285,12 @@
       "choices": [
         {
           "text": "Wait for dawn",
-          "next": "dawn"
+          "next": "dawn",
+          "travel": {
+            "days": 1,
+            "food": 1,
+            "strength": 2
+          }
         }
       ]
     },
@@ -241,7 +314,13 @@
         },
         {
           "text": "Finally, turn for home",
-          "next": "home-ending"
+          "next": "home-ending",
+          "travel": {
+            "miles": 40,
+            "days": 4,
+            "food": 6,
+            "strength": 4
+          }
         }
       ]
     },
@@ -267,5 +346,16 @@
       "text": "You walk the long road back to the corn farm. Your boots are worn through. Your hat is gone. Your mother sees you coming up the lane and drops her basket and runs. She holds you so tight you can't breathe. \"You came home,\" she says into your shoulder. \"You came home.\" The corn is tall and green in the summer sun. You are home, and you are not the same boy who left.",
       "ending": true
     }
-  ]
+  ],
+  "road": {
+    "miles": 400,
+    "clock": 40,
+    "food": 70,
+    "strength": 80,
+    "clockLabel": "days before the British reach the bay",
+    "words": {
+      "food": "Rations",
+      "strength": "Strength"
+    }
+  }
 }

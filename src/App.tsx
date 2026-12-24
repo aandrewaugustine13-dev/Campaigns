@@ -16,7 +16,6 @@ import josephReconstruction from "../fixtures/joseph-reconstruction.json";
 import narrativeDemo from "../generator/narrative-output.json";
 // BRANCHING-STORY engine (new model) — dev/teacher playthrough of real generated stories.
 import BranchingPlayer from "./BranchingPlayer";
-import RoadPlayer from "./RoadPlayer";
 import type { BranchingStory } from "../generator/branchingStory";
 import branching1812 from "../generator/branching-narrative-1812.json";
 import branchingReconstruction from "../generator/branching-narrative-reconstruction.json";
@@ -930,7 +929,6 @@ export default function App(){
   console.log(`[RENDER] Phase: ${state.phase} | TriviaCounter: ${state.triviaCounter} | HasTrivia: ${!!state.currentTrivia}`);
   const partyMembers = getPartyMembers(r);
 
-  if(campaignId==="road")return <RoadPlayer onBack={backToMenu}/>;
   if(campaignId==="silkroad")return <SilkRoad onBack={backToMenu}/>;
   if(campaignId==="crusades")return <Crusades onBack={backToMenu}/>;
   if(campaignId==="lewisclark")return <GeneratedCampaign onBack={backToMenu}/>;
