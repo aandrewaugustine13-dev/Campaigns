@@ -121,6 +121,12 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
     expect(SYSTEM_PROMPT).toMatch(/let it breathe/);
     expect(SYSTEM_PROMPT).toMatch(/Only the four load-bearing decisions change a later button/);
     expect(SYSTEM_PROMPT).toMatch(/Texture rejoins immediately\. A load-bearing choice that only changes adjectives is a failed generation\./);
+    expect(SYSTEM_PROMPT).toMatch(/TEXTURE CHOICES \(STRICT RULES\):/);
+    expect(SYSTEM_PROMPT).toMatch(/A texture choice MUST NEVER point back to its own passage ID \(no self-loops/);
+    expect(SYSTEM_PROMPT).toMatch(/A texture choice MUST target the exact same "next" passage as its sibling choice/);
+    expect(SYSTEM_PROMPT).toMatch(/A texture choice MUST NEVER set "cost" or "requires"/);
+    expect(SYSTEM_PROMPT).toMatch(/A "requiresItem": true choice may appear here or just after/);
+    expect(SYSTEM_PROMPT).not.toMatch(/texture choice[^\n]*requiresItem/i);
     expect(SYSTEM_PROMPT).toMatch(/Every new story sets "meters"/);
     expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
   });
