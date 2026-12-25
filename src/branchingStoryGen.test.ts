@@ -127,6 +127,8 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
     expect(SYSTEM_PROMPT).toMatch(/A texture choice MUST NEVER set "cost" or "requires"/);
     expect(SYSTEM_PROMPT).toMatch(/A "requiresItem": true choice may appear here or just after/);
     expect(SYSTEM_PROMPT).not.toMatch(/texture choice[^\n]*requiresItem/i);
+    expect(SYSTEM_PROMPT).toMatch(/STRICTLY REQUIRED on EVERY choice \(including "itemAction": "take" choices/);
+    expect(SYSTEM_PROMPT).toMatch(/BOTH the "itemAction": "take" choice and its non-take sibling MUST each include a non-empty "next" string/);
     expect(SYSTEM_PROMPT).toMatch(/Every new story sets "meters"/);
     expect(SYSTEM_PROMPT).toMatch(/resolveEnding/);
   });
@@ -154,6 +156,26 @@ describe("generateBranchingStory — robustness (repair loop, exercised)", () =>
     expect(res.attempts).toBe(2);
     expect(res.validation.playable).toBe(true);
     expect(res.story).toBeDefined();
+  });
+
+  it("re-generates when an item-take choice omits next (explicit missing-next error fed back)", async () => {
+    const missingItemNext = validStory();
+    const itemPassage = missingItemNext.passages.find((p) => p.id === "spine")!;
+    const takeChoice = itemPassage.choices!.find((c) => c.itemAction === "take")!;
+    delete (takeChoice as { next?: string }).next;
+
+    const v = validateStory(missingItemNext);
+    expect(v.playable).toBe(false);
+    expect(v.findings.some((f) => f.code === "dangling-next" && /missing a required non-empty "next" passage id/.test(f.message))).toBe(true);
+
+    h.responses = [JSON.stringify(missingItemNext), JSON.stringify(validStory())];
+    const res = await generateBranchingStory({ topic: "t", standard: "s" }, "key", { factGate: false });
+
+    expect(h.userMessages.length).toBe(2);
+    expect(h.userMessages[1]).toMatch(/missing a required non-empty "next" passage id/);
+    expect(h.userMessages[1]).toMatch(/EVERY choice \(including "itemAction": "take" choices/);
+    expect(res.ok).toBe(true);
+    expect(res.attempts).toBe(2);
   });
 
   it("NEVER returns a broken story: always-invalid → ok:false, no story, after maxAttempts", async () => {

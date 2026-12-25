@@ -595,7 +595,11 @@ export function validateStory(data: unknown): StoryValidation {
       err("choice-count", `${p.id}: non-ending passage has ${p.choices?.length ?? 0} choice(s); need 2 or 3`);
     }
     for (const c of p.choices ?? []) {
-      if (!c || typeof c.next !== "string" || !byId.has(c.next)) err("dangling-next", `${p.id}: choice → "${c?.next}" (no such passage)`);
+      if (!c || typeof c.next !== "string" || !c.next.trim()) {
+        err("dangling-next", `${p.id}: choice "${(c?.text ?? "").slice(0, 60)}" is missing a required non-empty "next" passage id`);
+      } else if (!byId.has(c.next)) {
+        err("dangling-next", `${p.id}: choice → "${c.next}" (no such passage)`);
+      }
     }
     checkCommitmentMoment(p, byId, err);
   }
